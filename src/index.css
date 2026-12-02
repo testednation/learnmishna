@@ -1,0 +1,77 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+    --font-hebrew: 'Frank Ruhl Libre', 'David', 'Times New Roman', serif;
+    --reader-english-font: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+    --reader-hebrew-font: 'Frank Ruhl Libre', 'David', 'Times New Roman', serif;
+  }
+
+  body {
+    font-family: var(--font-sans);
+  }
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+.font-reader-en {
+  font-family: var(--reader-english-font);
+}
+
+.font-hebrew {
+  font-family: var(--reader-hebrew-font);
+}
+
+.dark .font-editorial,
+.dark .font-reader-en,
+.dark .font-hebrew {
+  letter-spacing: 0.01em;
+}
+
+/* Custom subtle scrollbars for distraction-free reading */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 113, 108, 0.28);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 113, 108, 0.48);
+}
+
+@media print {
+  @page {
+    margin: 18mm 16mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-break-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

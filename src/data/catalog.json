@@ -1,0 +1,1337 @@
+[
+  {
+    "id": "zeraim",
+    "name": "Zeraim",
+    "fullName": "Seder Zeraim",
+    "heName": "סדר זרעים",
+    "meaning": "Seeds & Prayers",
+    "tractates": [
+      {
+        "id": "berakhot",
+        "sefariaTitle": "Mishnah Berakhot",
+        "sefariaSlug": "Mishnah_Berakhot",
+        "name": "Berakhot",
+        "heName": "ברכות",
+        "chapters": 9,
+        "chapterLengths": [
+          5,
+          8,
+          6,
+          7,
+          5,
+          8,
+          5,
+          8,
+          5
+        ],
+        "mishnayotCount": 57,
+        "orderId": "zeraim"
+      },
+      {
+        "id": "peah",
+        "sefariaTitle": "Mishnah Peah",
+        "sefariaSlug": "Mishnah_Peah",
+        "name": "Peah",
+        "heName": "פאה",
+        "chapters": 8,
+        "chapterLengths": [
+          6,
+          8,
+          8,
+          11,
+          8,
+          11,
+          8,
+          9
+        ],
+        "mishnayotCount": 69,
+        "orderId": "zeraim"
+      },
+      {
+        "id": "demai",
+        "sefariaTitle": "Mishnah Demai",
+        "sefariaSlug": "Mishnah_Demai",
+        "name": "Demai",
+        "heName": "דמאי",
+        "chapters": 7,
+        "chapterLengths": [
+          4,
+          5,
+          6,
+          7,
+          11,
+          12,
+          8
+        ],
+        "mishnayotCount": 53,
+        "orderId": "zeraim"
+      },
+      {
+        "id": "kilayim",
+        "sefariaTitle": "Mishnah Kilayim",
+        "sefariaSlug": "Mishnah_Kilayim",
+        "name": "Kilayim",
+        "heName": "כלאים",
+        "chapters": 9,
+        "chapterLengths": [
+          9,
+          11,
+          7,
+          9,
+          8,
+          9,
+          8,
+          6,
+          10
+        ],
+        "mishnayotCount": 77,
+        "orderId": "zeraim"
+      },
+      {
+        "id": "sheviit",
+        "sefariaTitle": "Mishnah Sheviit",
+        "sefariaSlug": "Mishnah_Sheviit",
+        "name": "Sheviit",
+        "heName": "שביעית",
+        "chapters": 10,
+        "chapterLengths": [
+          8,
+          10,
+          10,
+          10,
+          9,
+          6,
+          7,
+          11,
+          9,
+          9
+        ],
+        "mishnayotCount": 89,
+        "orderId": "zeraim"
+      },
+      {
+        "id": "terumot",
+        "sefariaTitle": "Mishnah Terumot",
+        "sefariaSlug": "Mishnah_Terumot",
+        "name": "Terumot",
+        "heName": "תרומות",
+        "chapters": 11,
+        "chapterLengths": [
+          10,
+          6,
+          9,
+          13,
+          9,
+          6,
+          7,
+          12,
+          7,
+          12,
+          10
+        ],
+        "mishnayotCount": 101,
+        "orderId": "zeraim"
+      },
+      {
+        "id": "maasrot",
+        "sefariaTitle": "Mishnah Maasrot",
+        "sefariaSlug": "Mishnah_Maasrot",
+        "name": "Maasrot",
+        "heName": "מעשרות",
+        "chapters": 5,
+        "chapterLengths": [
+          8,
+          8,
+          10,
+          6,
+          8
+        ],
+        "mishnayotCount": 40,
+        "orderId": "zeraim"
+      },
+      {
+        "id": "maaser-sheni",
+        "sefariaTitle": "Mishnah Maaser Sheni",
+        "sefariaSlug": "Mishnah_Maaser_Sheni",
+        "name": "Maaser Sheni",
+        "heName": "מעשר שני",
+        "chapters": 5,
+        "chapterLengths": [
+          7,
+          10,
+          13,
+          12,
+          15
+        ],
+        "mishnayotCount": 57,
+        "orderId": "zeraim"
+      },
+      {
+        "id": "challah",
+        "sefariaTitle": "Mishnah Challah",
+        "sefariaSlug": "Mishnah_Challah",
+        "name": "Challah",
+        "heName": "חלה",
+        "chapters": 4,
+        "chapterLengths": [
+          9,
+          8,
+          10,
+          11
+        ],
+        "mishnayotCount": 38,
+        "orderId": "zeraim"
+      },
+      {
+        "id": "orlah",
+        "sefariaTitle": "Mishnah Orlah",
+        "sefariaSlug": "Mishnah_Orlah",
+        "name": "Orlah",
+        "heName": "ערלה",
+        "chapters": 3,
+        "chapterLengths": [
+          9,
+          17,
+          9
+        ],
+        "mishnayotCount": 35,
+        "orderId": "zeraim"
+      },
+      {
+        "id": "bikkurim",
+        "sefariaTitle": "Mishnah Bikkurim",
+        "sefariaSlug": "Mishnah_Bikkurim",
+        "name": "Bikkurim",
+        "heName": "ביכורים",
+        "chapters": 4,
+        "chapterLengths": [
+          11,
+          11,
+          12,
+          5
+        ],
+        "mishnayotCount": 39,
+        "orderId": "zeraim"
+      }
+    ]
+  },
+  {
+    "id": "moed",
+    "name": "Moed",
+    "fullName": "Seder Moed",
+    "heName": "סדר מועד",
+    "meaning": "Sabbath & Festivals",
+    "tractates": [
+      {
+        "id": "shabbat",
+        "sefariaTitle": "Mishnah Shabbat",
+        "sefariaSlug": "Mishnah_Shabbat",
+        "name": "Shabbat",
+        "heName": "שבת",
+        "chapters": 24,
+        "chapterLengths": [
+          11,
+          7,
+          6,
+          2,
+          4,
+          10,
+          4,
+          7,
+          7,
+          6,
+          6,
+          6,
+          7,
+          4,
+          3,
+          8,
+          8,
+          3,
+          6,
+          5,
+          3,
+          6,
+          5,
+          5
+        ],
+        "mishnayotCount": 139,
+        "orderId": "moed"
+      },
+      {
+        "id": "eruvin",
+        "sefariaTitle": "Mishnah Eruvin",
+        "sefariaSlug": "Mishnah_Eruvin",
+        "name": "Eruvin",
+        "heName": "עירובין",
+        "chapters": 10,
+        "chapterLengths": [
+          10,
+          6,
+          9,
+          11,
+          9,
+          10,
+          11,
+          11,
+          4,
+          15
+        ],
+        "mishnayotCount": 96,
+        "orderId": "moed"
+      },
+      {
+        "id": "pesachim",
+        "sefariaTitle": "Mishnah Pesachim",
+        "sefariaSlug": "Mishnah_Pesachim",
+        "name": "Pesachim",
+        "heName": "פסחים",
+        "chapters": 10,
+        "chapterLengths": [
+          7,
+          8,
+          8,
+          9,
+          10,
+          6,
+          13,
+          8,
+          11,
+          9
+        ],
+        "mishnayotCount": 89,
+        "orderId": "moed"
+      },
+      {
+        "id": "shekalim",
+        "sefariaTitle": "Mishnah Shekalim",
+        "sefariaSlug": "Mishnah_Shekalim",
+        "name": "Shekalim",
+        "heName": "שקלים",
+        "chapters": 8,
+        "chapterLengths": [
+          7,
+          5,
+          4,
+          9,
+          6,
+          6,
+          7,
+          8
+        ],
+        "mishnayotCount": 52,
+        "orderId": "moed"
+      },
+      {
+        "id": "yoma",
+        "sefariaTitle": "Mishnah Yoma",
+        "sefariaSlug": "Mishnah_Yoma",
+        "name": "Yoma",
+        "heName": "יומא",
+        "chapters": 8,
+        "chapterLengths": [
+          8,
+          7,
+          11,
+          6,
+          7,
+          8,
+          5,
+          9
+        ],
+        "mishnayotCount": 61,
+        "orderId": "moed"
+      },
+      {
+        "id": "sukkah",
+        "sefariaTitle": "Mishnah Sukkah",
+        "sefariaSlug": "Mishnah_Sukkah",
+        "name": "Sukkah",
+        "heName": "סוכה",
+        "chapters": 5,
+        "chapterLengths": [
+          11,
+          9,
+          15,
+          10,
+          8
+        ],
+        "mishnayotCount": 53,
+        "orderId": "moed"
+      },
+      {
+        "id": "beitzah",
+        "sefariaTitle": "Mishnah Beitzah",
+        "sefariaSlug": "Mishnah_Beitzah",
+        "name": "Beitzah",
+        "heName": "ביצה",
+        "chapters": 5,
+        "chapterLengths": [
+          10,
+          10,
+          8,
+          7,
+          7
+        ],
+        "mishnayotCount": 42,
+        "orderId": "moed"
+      },
+      {
+        "id": "rosh-hashanah",
+        "sefariaTitle": "Mishnah Rosh Hashanah",
+        "sefariaSlug": "Mishnah_Rosh_Hashanah",
+        "name": "Rosh Hashanah",
+        "heName": "ראש השנה",
+        "chapters": 4,
+        "chapterLengths": [
+          9,
+          9,
+          8,
+          9
+        ],
+        "mishnayotCount": 35,
+        "orderId": "moed"
+      },
+      {
+        "id": "ta-anit",
+        "sefariaTitle": "Mishnah Ta'anit",
+        "sefariaSlug": "Mishnah_Ta'anit",
+        "name": "Ta'anit",
+        "heName": "תענית",
+        "chapters": 4,
+        "chapterLengths": [
+          7,
+          10,
+          9,
+          8
+        ],
+        "mishnayotCount": 34,
+        "orderId": "moed"
+      },
+      {
+        "id": "megillah",
+        "sefariaTitle": "Mishnah Megillah",
+        "sefariaSlug": "Mishnah_Megillah",
+        "name": "Megillah",
+        "heName": "מגילה",
+        "chapters": 4,
+        "chapterLengths": [
+          11,
+          6,
+          6,
+          10
+        ],
+        "mishnayotCount": 33,
+        "orderId": "moed"
+      },
+      {
+        "id": "moed-katan",
+        "sefariaTitle": "Mishnah Moed Katan",
+        "sefariaSlug": "Mishnah_Moed_Katan",
+        "name": "Moed Katan",
+        "heName": "מועד קטן",
+        "chapters": 3,
+        "chapterLengths": [
+          10,
+          5,
+          9
+        ],
+        "mishnayotCount": 24,
+        "orderId": "moed"
+      },
+      {
+        "id": "chagigah",
+        "sefariaTitle": "Mishnah Chagigah",
+        "sefariaSlug": "Mishnah_Chagigah",
+        "name": "Chagigah",
+        "heName": "חגיגה",
+        "chapters": 3,
+        "chapterLengths": [
+          8,
+          7,
+          8
+        ],
+        "mishnayotCount": 23,
+        "orderId": "moed"
+      }
+    ]
+  },
+  {
+    "id": "nashim",
+    "name": "Nashim",
+    "fullName": "Seder Nashim",
+    "heName": "סדר נשים",
+    "meaning": "Family & Vows",
+    "tractates": [
+      {
+        "id": "yevamot",
+        "sefariaTitle": "Mishnah Yevamot",
+        "sefariaSlug": "Mishnah_Yevamot",
+        "name": "Yevamot",
+        "heName": "יבמות",
+        "chapters": 16,
+        "chapterLengths": [
+          4,
+          10,
+          10,
+          13,
+          6,
+          6,
+          6,
+          6,
+          6,
+          9,
+          7,
+          6,
+          13,
+          9,
+          10,
+          7
+        ],
+        "mishnayotCount": 128,
+        "orderId": "nashim"
+      },
+      {
+        "id": "ketubot",
+        "sefariaTitle": "Mishnah Ketubot",
+        "sefariaSlug": "Mishnah_Ketubot",
+        "name": "Ketubot",
+        "heName": "כתובות",
+        "chapters": 13,
+        "chapterLengths": [
+          10,
+          10,
+          9,
+          12,
+          9,
+          7,
+          10,
+          8,
+          9,
+          6,
+          6,
+          4,
+          11
+        ],
+        "mishnayotCount": 111,
+        "orderId": "nashim"
+      },
+      {
+        "id": "nedarim",
+        "sefariaTitle": "Mishnah Nedarim",
+        "sefariaSlug": "Mishnah_Nedarim",
+        "name": "Nedarim",
+        "heName": "נדרים",
+        "chapters": 11,
+        "chapterLengths": [
+          4,
+          5,
+          11,
+          8,
+          6,
+          10,
+          9,
+          7,
+          10,
+          8,
+          12
+        ],
+        "mishnayotCount": 90,
+        "orderId": "nashim"
+      },
+      {
+        "id": "nazir",
+        "sefariaTitle": "Mishnah Nazir",
+        "sefariaSlug": "Mishnah_Nazir",
+        "name": "Nazir",
+        "heName": "נזיר",
+        "chapters": 9,
+        "chapterLengths": [
+          7,
+          10,
+          7,
+          7,
+          7,
+          11,
+          4,
+          2,
+          5
+        ],
+        "mishnayotCount": 60,
+        "orderId": "nashim"
+      },
+      {
+        "id": "sotah",
+        "sefariaTitle": "Mishnah Sotah",
+        "sefariaSlug": "Mishnah_Sotah",
+        "name": "Sotah",
+        "heName": "סוטה",
+        "chapters": 9,
+        "chapterLengths": [
+          9,
+          6,
+          8,
+          5,
+          5,
+          4,
+          8,
+          7,
+          15
+        ],
+        "mishnayotCount": 67,
+        "orderId": "nashim"
+      },
+      {
+        "id": "gittin",
+        "sefariaTitle": "Mishnah Gittin",
+        "sefariaSlug": "Mishnah_Gittin",
+        "name": "Gittin",
+        "heName": "גיטין",
+        "chapters": 9,
+        "chapterLengths": [
+          6,
+          7,
+          8,
+          9,
+          9,
+          7,
+          9,
+          10,
+          10
+        ],
+        "mishnayotCount": 75,
+        "orderId": "nashim"
+      },
+      {
+        "id": "kiddushin",
+        "sefariaTitle": "Mishnah Kiddushin",
+        "sefariaSlug": "Mishnah_Kiddushin",
+        "name": "Kiddushin",
+        "heName": "קידושין",
+        "chapters": 4,
+        "chapterLengths": [
+          10,
+          10,
+          13,
+          14
+        ],
+        "mishnayotCount": 47,
+        "orderId": "nashim"
+      }
+    ]
+  },
+  {
+    "id": "nezikin",
+    "name": "Nezikin",
+    "fullName": "Seder Nezikin",
+    "heName": "סדר נזיקין",
+    "meaning": "Damages, Courts & Ethics",
+    "tractates": [
+      {
+        "id": "bava-kamma",
+        "sefariaTitle": "Mishnah Bava Kamma",
+        "sefariaSlug": "Mishnah_Bava_Kamma",
+        "name": "Bava Kamma",
+        "heName": "בבא קמא",
+        "chapters": 10,
+        "chapterLengths": [
+          4,
+          6,
+          11,
+          9,
+          7,
+          6,
+          7,
+          7,
+          12,
+          10
+        ],
+        "mishnayotCount": 79,
+        "orderId": "nezikin"
+      },
+      {
+        "id": "bava-metzia",
+        "sefariaTitle": "Mishnah Bava Metzia",
+        "sefariaSlug": "Mishnah_Bava_Metzia",
+        "name": "Bava Metzia",
+        "heName": "בבא מציעא",
+        "chapters": 10,
+        "chapterLengths": [
+          8,
+          11,
+          12,
+          12,
+          11,
+          8,
+          11,
+          9,
+          13,
+          6
+        ],
+        "mishnayotCount": 101,
+        "orderId": "nezikin"
+      },
+      {
+        "id": "bava-batra",
+        "sefariaTitle": "Mishnah Bava Batra",
+        "sefariaSlug": "Mishnah_Bava_Batra",
+        "name": "Bava Batra",
+        "heName": "בבא בתרא",
+        "chapters": 10,
+        "chapterLengths": [
+          6,
+          14,
+          8,
+          9,
+          11,
+          8,
+          4,
+          8,
+          10,
+          8
+        ],
+        "mishnayotCount": 86,
+        "orderId": "nezikin"
+      },
+      {
+        "id": "sanhedrin",
+        "sefariaTitle": "Mishnah Sanhedrin",
+        "sefariaSlug": "Mishnah_Sanhedrin",
+        "name": "Sanhedrin",
+        "heName": "סנהדרין",
+        "chapters": 11,
+        "chapterLengths": [
+          6,
+          5,
+          8,
+          5,
+          5,
+          6,
+          11,
+          7,
+          6,
+          6,
+          6
+        ],
+        "mishnayotCount": 71,
+        "orderId": "nezikin"
+      },
+      {
+        "id": "makkot",
+        "sefariaTitle": "Mishnah Makkot",
+        "sefariaSlug": "Mishnah_Makkot",
+        "name": "Makkot",
+        "heName": "מכות",
+        "chapters": 3,
+        "chapterLengths": [
+          10,
+          8,
+          16
+        ],
+        "mishnayotCount": 34,
+        "orderId": "nezikin"
+      },
+      {
+        "id": "shevuot",
+        "sefariaTitle": "Mishnah Shevuot",
+        "sefariaSlug": "Mishnah_Shevuot",
+        "name": "Shevuot",
+        "heName": "שבועות",
+        "chapters": 8,
+        "chapterLengths": [
+          7,
+          5,
+          11,
+          13,
+          5,
+          7,
+          8,
+          6
+        ],
+        "mishnayotCount": 62,
+        "orderId": "nezikin"
+      },
+      {
+        "id": "eduyot",
+        "sefariaTitle": "Mishnah Eduyot",
+        "sefariaSlug": "Mishnah_Eduyot",
+        "name": "Eduyot",
+        "heName": "עדיות",
+        "chapters": 8,
+        "chapterLengths": [
+          14,
+          10,
+          12,
+          12,
+          7,
+          3,
+          9,
+          7
+        ],
+        "mishnayotCount": 74,
+        "orderId": "nezikin"
+      },
+      {
+        "id": "avodah-zarah",
+        "sefariaTitle": "Mishnah Avodah Zarah",
+        "sefariaSlug": "Mishnah_Avodah_Zarah",
+        "name": "Avodah Zarah",
+        "heName": "עבודה זרה",
+        "chapters": 5,
+        "chapterLengths": [
+          9,
+          7,
+          10,
+          12,
+          12
+        ],
+        "mishnayotCount": 50,
+        "orderId": "nezikin"
+      },
+      {
+        "id": "pirkei-avot",
+        "sefariaTitle": "Pirkei Avot",
+        "sefariaSlug": "Pirkei_Avot",
+        "name": "Pirkei Avot",
+        "heName": "אבות",
+        "chapters": 6,
+        "chapterLengths": [
+          18,
+          16,
+          18,
+          22,
+          23,
+          11
+        ],
+        "mishnayotCount": 108,
+        "orderId": "nezikin"
+      },
+      {
+        "id": "horayot",
+        "sefariaTitle": "Mishnah Horayot",
+        "sefariaSlug": "Mishnah_Horayot",
+        "name": "Horayot",
+        "heName": "הוריות",
+        "chapters": 3,
+        "chapterLengths": [
+          5,
+          7,
+          8
+        ],
+        "mishnayotCount": 20,
+        "orderId": "nezikin"
+      }
+    ]
+  },
+  {
+    "id": "kodashim",
+    "name": "Kodashim",
+    "fullName": "Seder Kodashim",
+    "heName": "סדר קדשים",
+    "meaning": "Temple & Offerings",
+    "tractates": [
+      {
+        "id": "zevachim",
+        "sefariaTitle": "Mishnah Zevachim",
+        "sefariaSlug": "Mishnah_Zevachim",
+        "name": "Zevachim",
+        "heName": "זבחים",
+        "chapters": 14,
+        "chapterLengths": [
+          4,
+          5,
+          6,
+          6,
+          8,
+          7,
+          6,
+          12,
+          7,
+          8,
+          8,
+          6,
+          8,
+          10
+        ],
+        "mishnayotCount": 101,
+        "orderId": "kodashim"
+      },
+      {
+        "id": "menachot",
+        "sefariaTitle": "Mishnah Menachot",
+        "sefariaSlug": "Mishnah_Menachot",
+        "name": "Menachot",
+        "heName": "מנחות",
+        "chapters": 13,
+        "chapterLengths": [
+          4,
+          5,
+          7,
+          5,
+          9,
+          7,
+          6,
+          7,
+          9,
+          9,
+          9,
+          5,
+          11
+        ],
+        "mishnayotCount": 93,
+        "orderId": "kodashim"
+      },
+      {
+        "id": "chullin",
+        "sefariaTitle": "Mishnah Chullin",
+        "sefariaSlug": "Mishnah_Chullin",
+        "name": "Chullin",
+        "heName": "חולין",
+        "chapters": 12,
+        "chapterLengths": [
+          7,
+          10,
+          7,
+          7,
+          5,
+          7,
+          6,
+          6,
+          8,
+          4,
+          2,
+          5
+        ],
+        "mishnayotCount": 74,
+        "orderId": "kodashim"
+      },
+      {
+        "id": "bekhorot",
+        "sefariaTitle": "Mishnah Bekhorot",
+        "sefariaSlug": "Mishnah_Bekhorot",
+        "name": "Bekhorot",
+        "heName": "בכורות",
+        "chapters": 9,
+        "chapterLengths": [
+          7,
+          9,
+          4,
+          10,
+          6,
+          12,
+          7,
+          10,
+          8
+        ],
+        "mishnayotCount": 73,
+        "orderId": "kodashim"
+      },
+      {
+        "id": "arakhin",
+        "sefariaTitle": "Mishnah Arakhin",
+        "sefariaSlug": "Mishnah_Arakhin",
+        "name": "Arakhin",
+        "heName": "ערכין",
+        "chapters": 9,
+        "chapterLengths": [
+          4,
+          6,
+          5,
+          4,
+          6,
+          5,
+          5,
+          7,
+          8
+        ],
+        "mishnayotCount": 50,
+        "orderId": "kodashim"
+      },
+      {
+        "id": "temurah",
+        "sefariaTitle": "Mishnah Temurah",
+        "sefariaSlug": "Mishnah_Temurah",
+        "name": "Temurah",
+        "heName": "תמורה",
+        "chapters": 7,
+        "chapterLengths": [
+          6,
+          3,
+          5,
+          4,
+          6,
+          5,
+          6
+        ],
+        "mishnayotCount": 35,
+        "orderId": "kodashim"
+      },
+      {
+        "id": "keritot",
+        "sefariaTitle": "Mishnah Keritot",
+        "sefariaSlug": "Mishnah_Keritot",
+        "name": "Keritot",
+        "heName": "כריתות",
+        "chapters": 6,
+        "chapterLengths": [
+          7,
+          6,
+          10,
+          3,
+          8,
+          9
+        ],
+        "mishnayotCount": 43,
+        "orderId": "kodashim"
+      },
+      {
+        "id": "meilah",
+        "sefariaTitle": "Mishnah Meilah",
+        "sefariaSlug": "Mishnah_Meilah",
+        "name": "Meilah",
+        "heName": "מעילה",
+        "chapters": 6,
+        "chapterLengths": [
+          4,
+          9,
+          8,
+          6,
+          5,
+          6
+        ],
+        "mishnayotCount": 38,
+        "orderId": "kodashim"
+      },
+      {
+        "id": "tamid",
+        "sefariaTitle": "Mishnah Tamid",
+        "sefariaSlug": "Mishnah_Tamid",
+        "name": "Tamid",
+        "heName": "תמיד",
+        "chapters": 7,
+        "chapterLengths": [
+          4,
+          5,
+          9,
+          3,
+          6,
+          3,
+          4
+        ],
+        "mishnayotCount": 34,
+        "orderId": "kodashim"
+      },
+      {
+        "id": "middot",
+        "sefariaTitle": "Mishnah Middot",
+        "sefariaSlug": "Mishnah_Middot",
+        "name": "Middot",
+        "heName": "מדות",
+        "chapters": 5,
+        "chapterLengths": [
+          9,
+          6,
+          8,
+          7,
+          4
+        ],
+        "mishnayotCount": 34,
+        "orderId": "kodashim"
+      },
+      {
+        "id": "kinnim",
+        "sefariaTitle": "Mishnah Kinnim",
+        "sefariaSlug": "Mishnah_Kinnim",
+        "name": "Kinnim",
+        "heName": "קינים",
+        "chapters": 3,
+        "chapterLengths": [
+          4,
+          5,
+          6
+        ],
+        "mishnayotCount": 15,
+        "orderId": "kodashim"
+      }
+    ]
+  },
+  {
+    "id": "tahorot",
+    "name": "Tohorot",
+    "fullName": "Seder Tahorot",
+    "heName": "סדר טהרות",
+    "meaning": "Ritual Purity",
+    "tractates": [
+      {
+        "id": "kelim",
+        "sefariaTitle": "Mishnah Kelim",
+        "sefariaSlug": "Mishnah_Kelim",
+        "name": "Kelim",
+        "heName": "כלים",
+        "chapters": 30,
+        "chapterLengths": [
+          9,
+          8,
+          8,
+          4,
+          11,
+          4,
+          6,
+          11,
+          8,
+          8,
+          9,
+          8,
+          8,
+          8,
+          6,
+          8,
+          17,
+          9,
+          10,
+          7,
+          3,
+          10,
+          5,
+          17,
+          9,
+          9,
+          12,
+          10,
+          8,
+          4
+        ],
+        "mishnayotCount": 254,
+        "orderId": "tahorot"
+      },
+      {
+        "id": "oholot",
+        "sefariaTitle": "Mishnah Oholot",
+        "sefariaSlug": "Mishnah_Oholot",
+        "name": "Oholot",
+        "heName": "אהלות",
+        "chapters": 18,
+        "chapterLengths": [
+          8,
+          7,
+          7,
+          3,
+          7,
+          7,
+          6,
+          6,
+          16,
+          7,
+          9,
+          8,
+          6,
+          7,
+          10,
+          5,
+          5,
+          10
+        ],
+        "mishnayotCount": 134,
+        "orderId": "tahorot"
+      },
+      {
+        "id": "negaim",
+        "sefariaTitle": "Mishnah Negaim",
+        "sefariaSlug": "Mishnah_Negaim",
+        "name": "Negaim",
+        "heName": "נגעים",
+        "chapters": 14,
+        "chapterLengths": [
+          6,
+          5,
+          8,
+          11,
+          5,
+          8,
+          5,
+          10,
+          3,
+          10,
+          12,
+          7,
+          12,
+          13
+        ],
+        "mishnayotCount": 115,
+        "orderId": "tahorot"
+      },
+      {
+        "id": "parah",
+        "sefariaTitle": "Mishnah Parah",
+        "sefariaSlug": "Mishnah_Parah",
+        "name": "Parah",
+        "heName": "פרה",
+        "chapters": 12,
+        "chapterLengths": [
+          4,
+          5,
+          11,
+          4,
+          9,
+          5,
+          12,
+          11,
+          9,
+          6,
+          9,
+          11
+        ],
+        "mishnayotCount": 96,
+        "orderId": "tahorot"
+      },
+      {
+        "id": "tahorot",
+        "sefariaTitle": "Mishnah Tahorot",
+        "sefariaSlug": "Mishnah_Tahorot",
+        "name": "Tahorot",
+        "heName": "טהרות",
+        "chapters": 10,
+        "chapterLengths": [
+          9,
+          8,
+          8,
+          13,
+          9,
+          10,
+          9,
+          9,
+          9,
+          8
+        ],
+        "mishnayotCount": 92,
+        "orderId": "tahorot"
+      },
+      {
+        "id": "mikvaot",
+        "sefariaTitle": "Mishnah Mikvaot",
+        "sefariaSlug": "Mishnah_Mikvaot",
+        "name": "Mikvaot",
+        "heName": "מקואות",
+        "chapters": 10,
+        "chapterLengths": [
+          8,
+          10,
+          4,
+          5,
+          6,
+          11,
+          7,
+          5,
+          7,
+          8
+        ],
+        "mishnayotCount": 71,
+        "orderId": "tahorot"
+      },
+      {
+        "id": "niddah",
+        "sefariaTitle": "Mishnah Niddah",
+        "sefariaSlug": "Mishnah_Niddah",
+        "name": "Niddah",
+        "heName": "נדה",
+        "chapters": 10,
+        "chapterLengths": [
+          7,
+          7,
+          7,
+          7,
+          9,
+          14,
+          5,
+          4,
+          11,
+          8
+        ],
+        "mishnayotCount": 79,
+        "orderId": "tahorot"
+      },
+      {
+        "id": "makhshirin",
+        "sefariaTitle": "Mishnah Makhshirin",
+        "sefariaSlug": "Mishnah_Makhshirin",
+        "name": "Makhshirin",
+        "heName": "מכשירין",
+        "chapters": 6,
+        "chapterLengths": [
+          6,
+          11,
+          8,
+          10,
+          11,
+          8
+        ],
+        "mishnayotCount": 54,
+        "orderId": "tahorot"
+      },
+      {
+        "id": "zavim",
+        "sefariaTitle": "Mishnah Zavim",
+        "sefariaSlug": "Mishnah_Zavim",
+        "name": "Zavim",
+        "heName": "זבים",
+        "chapters": 5,
+        "chapterLengths": [
+          6,
+          4,
+          3,
+          7,
+          12
+        ],
+        "mishnayotCount": 32,
+        "orderId": "tahorot"
+      },
+      {
+        "id": "tevul-yom",
+        "sefariaTitle": "Mishnah Tevul Yom",
+        "sefariaSlug": "Mishnah_Tevul_Yom",
+        "name": "Tevul Yom",
+        "heName": "טבול יום",
+        "chapters": 4,
+        "chapterLengths": [
+          5,
+          8,
+          6,
+          7
+        ],
+        "mishnayotCount": 26,
+        "orderId": "tahorot"
+      },
+      {
+        "id": "yadayim",
+        "sefariaTitle": "Mishnah Yadayim",
+        "sefariaSlug": "Mishnah_Yadayim",
+        "name": "Yadayim",
+        "heName": "ידים",
+        "chapters": 4,
+        "chapterLengths": [
+          5,
+          4,
+          5,
+          8
+        ],
+        "mishnayotCount": 22,
+        "orderId": "tahorot"
+      },
+      {
+        "id": "oktzin",
+        "sefariaTitle": "Mishnah Oktzin",
+        "sefariaSlug": "Mishnah_Oktzin",
+        "name": "Oktzin",
+        "heName": "עוקצים",
+        "chapters": 3,
+        "chapterLengths": [
+          6,
+          10,
+          12
+        ],
+        "mishnayotCount": 28,
+        "orderId": "tahorot"
+      }
+    ]
+  }
+]

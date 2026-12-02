@@ -1,0 +1,6 @@
+{
+  "name": "Seder Mishnah",
+  "description": "An offline-first Mishnayot reader with all six orders, English translation and commentary, memorial study generator with English-Hebrew name conversion, favorites, and PDF export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
