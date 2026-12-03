@@ -150,3 +150,102 @@ export function computeStreakMetrics(
     last7Days,
   };
 }
+
+const MONTH_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+export interface StudyHistoryDayPoint {
+  dateKey: string;
+  shortLabel: string;
+  fullLabel: string;
+  weekday: string;
+  count: number;
+  target: number;
+  met: boolean;
+  cumulative: number;
+  mishnahIds: string[];
+  isToday: boolean;
+}
+
+export interface StudyHistorySummary {
+  days: StudyHistoryDayPoint[];
+  windowDays: number;
+  target: number;
+  totalStudied: number;
+  activeDays: number;
+  goalMetDays: number;
+  dailyAverage: number;
+  consistencyPercent: number;
+  bestDay: { dateKey: string; fullLabel: string; count: number } | null;
+}
+
+export function buildStudyHistorySeries(
+  goal: DailyGoalState,
+  windowDays = 30,
+  now: Date = new Date()
+): StudyHistorySummary {
+  const safeDays = Math.max(7, Math.min(90, Math.floor(windowDays)));
+  const target = Math.max(1, goal.targetPerDay || 2);
+  const days: StudyHistoryDayPoint[] = [];
+
+  let cumulative = 0;
+  let activeDays = 0;
+  let goalMetDays = 0;
+  let bestDay: StudyHistorySummary['bestDay'] = null;
+
+  for (let offset = -(safeDays - 1); offset <= 0; offset++) {
+    const d = addDays(now, offset);
+    const dateKey = getLocalDateKey(d);
+    const mishnahIds = goal.history[dateKey] ?? [];
+    const count = mishnahIds.length;
+    const met = count >= target;
+    const weekday = DAY_NAMES[d.getDay()];
+    const shortLabel = `${MONTH_SHORT[d.getMonth()]} ${d.getDate()}`;
+    const fullLabel = `${weekday}, ${shortLabel}`;
+
+    cumulative += count;
+    if (count > 0) activeDays++;
+    if (met) goalMetDays++;
+    if (count > 0 && (!bestDay || count >= bestDay.count)) {
+      bestDay = { dateKey, fullLabel, count };
+    }
+
+    days.push({
+      dateKey,
+      shortLabel,
+      fullLabel,
+      weekday,
+      count,
+      target,
+      met,
+      cumulative,
+      mishnahIds,
+      isToday: offset === 0,
+    });
+  }
+
+  return {
+    days,
+    windowDays: safeDays,
+    target,
+    totalStudied: cumulative,
+    activeDays,
+    goalMetDays,
+    dailyAverage: Number((cumulative / safeDays).toFixed(1)),
+    consistencyPercent: Math.round((goalMetDays / safeDays) * 100),
+    bestDay,
+  };
+}
+

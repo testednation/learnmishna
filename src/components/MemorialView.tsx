@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Save,
   Search,
+  Share2,
   BookOpen,
 } from 'lucide-react';
 import {
@@ -20,6 +21,7 @@ import type {
   MemorialMishnahSelection,
   MemorialStudySet,
   ReaderPreferences,
+  SharePayload,
 } from '../types/mishnah';
 import {
   convertEnglishNameToHebrew,
@@ -40,6 +42,7 @@ interface MemorialViewProps {
   onToggleFavoriteItem: (item: Omit<FavoriteItem, 'savedAt'>) => void;
   onOpenInReader: (slug: string, chapter: number, targetMishnah?: number) => void;
   onRecordStudiedForGoal?: (mishnahId: string, studied: boolean) => void;
+  onShare?: (payload: SharePayload) => void;
 }
 
 const NESHAMAH_LETTERS = [
@@ -80,6 +83,7 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
   onToggleFavoriteItem,
   onOpenInReader,
   onRecordStudiedForGoal,
+  onShare,
 }) => {
   const initialDraft = useMemo(() => readMemorialDraft(), []);
   const [nameInput, setNameInput] = useState(
@@ -423,20 +427,61 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
     }
   };
 
+  const handleShareMemorial = () => {
+    if (!onShare || selections.length === 0) return;
+    const baseUrl = `${window.location.origin}${window.location.pathname}`;
+    const url = `${baseUrl}?memorialName=${encodeURIComponent(
+      nameInput.trim() || hebrewName.trim()
+    )}&hebrewName=${encodeURIComponent(hebrewName.trim())}`;
+    const letterSummary = selections
+      .map(
+        (s) =>
+          `${s.displayLetter} — ${s.tractateName} ${s.chapter}:${s.mishnahNumber}${
+            s.isNeshamahSlot ? ' (Neshamah)' : ''
+          }`
+      )
+      .join('\n');
+    const plainText = [
+      dedicationHebrew,
+      dedicationEnglish,
+      '',
+      `${selections.length} Memorial Mishnayot:`,
+      letterSummary,
+      '',
+      `Open & study together: ${url}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    onShare({
+      kind: 'memorial',
+      title: dedicationEnglish || 'Memorial Mishnayot',
+      subtitle: `${selections.length} Mishnayot · L'ilui Nishmat`,
+      reference: `Memorial · ${nameInput.trim() || hebrewName.trim() || 'Mishnayot'}`,
+      hebrewText: dedicationHebrew,
+      englishText: `${selections.length} letter-by-letter Mishnayot prepared for study (${selections
+        .map((s) => `${s.tractateName} ${s.chapter}:${s.mishnahNumber}`)
+        .slice(0, 4)
+        .join(', ')}${selections.length > 4 ? '…' : ''}).`,
+      plainText,
+      url,
+    });
+  };
+
   const studiedCount = selections.filter((s) => s.studied).length;
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 sm:px-10 pt-8 pb-24 sm:py-10 md:pb-12 bg-[#FBF9F5] dark:bg-[#141210]">
+    <div className="flex-1 overflow-y-auto px-4 sm:px-10 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:py-10 md:pb-12 bg-app-canvas text-app-ink">
       <div className="max-w-4xl mx-auto space-y-12">
         {/* Page Heading */}
-        <header className="no-print pb-8 border-b border-stone-200 dark:border-stone-800">
+        <header className="no-print pb-8 border-b border-app-hairline">
           <p className="text-xs tracking-wide text-stone-500 dark:text-stone-400">
             L&rsquo;ilui Nishmat · לעילוי נשמת
           </p>
-          <h1 className="mt-2 font-editorial text-3xl sm:text-4xl font-semibold text-[#1C1917] dark:text-[#EFECE6] text-balance">
+          <h1 className="mt-2 font-editorial text-3xl sm:text-4xl font-semibold text-app-ink text-balance">
             Memorial Mishnayot Generator
           </h1>
-          <p className="mt-3 text-sm sm:text-[15px] text-stone-600 dark:text-stone-400 max-w-2xl leading-relaxed">
+          <p className="mt-3 text-sm sm:text-[15px] text-app-secondary max-w-2xl leading-relaxed">
             Enter a loved one&rsquo;s English or Hebrew name to generate traditional Mishnayot
             beginning with each letter of their name, along with the closing letters of{' '}
             <span className="font-hebrew text-base">נשמה</span> (Neshamah). Works completely
@@ -447,8 +492,8 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
         {/* Generator Form + Name Converter Grid */}
         <section className="no-print grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left 7 cols: Deceased Name Form */}
-          <div className="lg:col-span-7 p-6 sm:p-7 rounded-lg bg-[#F4F0E8]/70 dark:bg-[#1C1917] border border-stone-200/90 dark:border-stone-800 space-y-5">
-            <h2 className="font-editorial text-xl font-semibold text-[#1C1917] dark:text-[#EFECE6]">
+          <div className="lg:col-span-7 p-6 sm:p-7 rounded-lg bg-app-surface border border-app-hairline space-y-5">
+            <h2 className="font-editorial text-xl font-semibold text-app-ink">
               Generate Study Sheet
             </h2>
 
@@ -471,20 +516,20 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
                     onFocus={() => setShowNameDropdown(true)}
                     onBlur={() => setTimeout(() => setShowNameDropdown(false), 180)}
                     placeholder="e.g. Abraham, Sarah, משה..."
-                    className="w-full pl-8 pr-3 py-2 text-sm rounded-md bg-[#FBF9F5] dark:bg-[#141210] border border-stone-300 dark:border-stone-700 text-[#1C1917] dark:text-[#EFECE6] placeholder:text-stone-400 focus:outline-none focus:border-[#1E3A5F] dark:focus:border-[#7DA5D8]"
+                    className="w-full min-h-[44px] sm:min-h-0 pl-8 pr-3 py-2 text-base sm:text-sm rounded-md bg-app-canvas border border-app-hairline text-app-ink placeholder:text-stone-400 focus:outline-none focus:border-app-accent"
                   />
                 </div>
                 {showNameDropdown && nameSuggestions.length > 0 && (
-                  <ul className="absolute z-30 left-0 right-0 mt-1 rounded-md bg-[#FBF9F5] dark:bg-[#221F1C] border border-stone-300 dark:border-stone-700 shadow-lg max-h-56 overflow-y-auto divide-y divide-stone-200/70 dark:divide-stone-800">
+                  <ul className="absolute z-30 left-0 right-0 mt-1 rounded-md bg-app-elevated border border-app-hairline shadow-lg max-h-60 overflow-y-auto divide-y divide-stone-200/70 dark:divide-stone-800">
                     {nameSuggestions.map((entry) => (
                       <li key={`${entry.english}-${entry.hebrew}`}>
                         <button
                           type="button"
                           onMouseDown={() => pickNameSuggestion(entry)}
-                          className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                          className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 flex items-center justify-between text-left hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                         >
                           <div>
-                            <span className="text-sm font-medium text-[#1C1917] dark:text-[#EFECE6]">
+                            <span className="text-sm font-medium text-app-ink">
                               {entry.english}
                             </span>
                             {entry.meaning && (
@@ -493,7 +538,7 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
                               </span>
                             )}
                           </div>
-                          <span className="font-hebrew text-base text-[#1E3A5F] dark:text-[#7DA5D8]">
+                          <span className="font-hebrew text-base text-app-accent">
                             {entry.hebrew}
                           </span>
                         </button>
@@ -517,7 +562,7 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
                   value={hebrewName}
                   onChange={(e) => setHebrewName(e.target.value)}
                   placeholder="שם בעברית"
-                  className="w-full px-3 py-2 font-hebrew text-lg rounded-md bg-[#FBF9F5] dark:bg-[#141210] border border-stone-300 dark:border-stone-700 text-[#1C1917] dark:text-[#EFECE6] placeholder:text-stone-400 focus:outline-none focus:border-[#1E3A5F] dark:focus:border-[#7DA5D8]"
+                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 font-hebrew text-lg rounded-md bg-app-canvas border border-app-hairline text-app-ink placeholder:text-stone-400 focus:outline-none focus:border-app-accent"
                 />
               </div>
             </div>
@@ -531,7 +576,7 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
                 <select
                   value={relation}
                   onChange={(e) => setRelation(e.target.value as 'ben' | 'bat' | 'none')}
-                  className="w-full px-2.5 py-2 text-sm rounded-md bg-[#FBF9F5] dark:bg-[#141210] border border-stone-300 dark:border-stone-700 text-[#1C1917] dark:text-[#EFECE6] focus:outline-none focus:border-[#1E3A5F] dark:focus:border-[#7DA5D8]"
+                  className="w-full min-h-[44px] sm:min-h-0 px-2.5 py-2 text-base sm:text-sm rounded-md bg-app-canvas border border-app-hairline text-app-ink focus:outline-none focus:border-app-accent"
                 >
                   <option value="ben">ben (בן)</option>
                   <option value="bat">bat (בת)</option>
@@ -556,21 +601,21 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
                       onFocus={() => setShowParentDropdown(true)}
                       onBlur={() => setTimeout(() => setShowParentDropdown(false), 180)}
                       placeholder="e.g. Isaac, Miriam..."
-                      className="w-full px-3 py-2 text-sm rounded-md bg-[#FBF9F5] dark:bg-[#141210] border border-stone-300 dark:border-stone-700 text-[#1C1917] dark:text-[#EFECE6] placeholder:text-stone-400 focus:outline-none focus:border-[#1E3A5F] dark:focus:border-[#7DA5D8]"
+                      className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-base sm:text-sm rounded-md bg-app-canvas border border-app-hairline text-app-ink placeholder:text-stone-400 focus:outline-none focus:border-app-accent"
                     />
                     {showParentDropdown && parentSuggestions.length > 0 && (
-                      <ul className="absolute z-30 left-0 right-0 mt-1 rounded-md bg-[#FBF9F5] dark:bg-[#221F1C] border border-stone-300 dark:border-stone-700 shadow-lg max-h-48 overflow-y-auto divide-y divide-stone-200/70 dark:divide-stone-800">
+                      <ul className="absolute z-30 left-0 right-0 mt-1 rounded-md bg-app-elevated border border-app-hairline shadow-lg max-h-52 overflow-y-auto divide-y divide-stone-200/70 dark:divide-stone-800">
                         {parentSuggestions.map((entry) => (
                           <li key={`p-${entry.english}-${entry.hebrew}`}>
                             <button
                               type="button"
                               onMouseDown={() => pickParentSuggestion(entry)}
-                              className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
+                              className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 flex items-center justify-between text-left hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
                             >
-                              <span className="text-sm text-[#1C1917] dark:text-[#EFECE6]">
+                              <span className="text-sm text-app-ink">
                                 {entry.english}
                               </span>
-                              <span className="font-hebrew text-base text-[#1E3A5F] dark:text-[#7DA5D8]">
+                              <span className="font-hebrew text-base text-app-accent">
                                 {entry.hebrew}
                               </span>
                             </button>
@@ -594,7 +639,7 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
                       value={parentHebrew}
                       onChange={(e) => setParentHebrew(e.target.value)}
                       placeholder="שם האב / האם"
-                      className="w-full px-3 py-2 font-hebrew text-lg rounded-md bg-[#FBF9F5] dark:bg-[#141210] border border-stone-300 dark:border-stone-700 text-[#1C1917] dark:text-[#EFECE6] placeholder:text-stone-400 focus:outline-none focus:border-[#1E3A5F] dark:focus:border-[#7DA5D8]"
+                      className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 font-hebrew text-lg rounded-md bg-app-canvas border border-app-hairline text-app-ink placeholder:text-stone-400 focus:outline-none focus:border-app-accent"
                     />
                   </div>
                 </>
@@ -602,24 +647,24 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
             </div>
 
             {/* Traditional Options */}
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-1">
-              <label className="inline-flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-1 pt-1">
+              <label className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-2.5 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={includeNeshamah}
                   onChange={(e) => setIncludeNeshamah(e.target.checked)}
-                  className="rounded border-stone-300 text-[#1E3A5F] focus:ring-[#1E3A5F]"
+                  className="w-4 h-4 rounded border-stone-300 text-[#1E3A5F] focus:ring-[#1E3A5F]"
                 />
                 <span>Include closing נ-ש-מ-ה (Neshamah) Mishnayot</span>
               </label>
 
               {relation !== 'none' && parentHebrew.trim() && (
-                <label className="inline-flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
+                <label className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-2.5 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={includeParentLetters}
                     onChange={(e) => setIncludeParentLetters(e.target.checked)}
-                    className="rounded border-stone-300 text-[#1E3A5F] focus:ring-[#1E3A5F]"
+                    className="w-4 h-4 rounded border-stone-300 text-[#1E3A5F] focus:ring-[#1E3A5F]"
                   />
                   <span>Also include letters of parent&rsquo;s name</span>
                 </label>
@@ -627,18 +672,18 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
             </div>
 
             {/* Generate Action */}
-            <div className="pt-2 flex flex-wrap items-center gap-3">
+            <div className="pt-2 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">
               <button
                 type="button"
                 disabled={!hebrewName.trim()}
                 onClick={() => generateMishnayot()}
-                className="px-5 py-2.5 text-sm font-medium rounded-md bg-[#1E3A5F] dark:bg-[#2C4F7C] text-[#FBF9F5] hover:bg-[#162C49] dark:hover:bg-[#366096] disabled:opacity-40 transition-colors cursor-pointer disabled:cursor-default whitespace-nowrap"
+                className="w-full sm:w-auto min-h-[46px] sm:min-h-0 px-5 py-2.5 text-sm font-medium rounded-md bg-app-accent disabled:opacity-40 transition-colors active:scale-[0.98] cursor-pointer disabled:cursor-default whitespace-nowrap"
               >
                 Generate Mishnayot
               </button>
 
               {/* Quick sample links */}
-              <div className="flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
+              <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400">
                 <span>Try:</span>
                 {[
                   { en: 'David', he: 'דוד', rel: 'ben' as const },
@@ -655,7 +700,7 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
                         setRelation(sample.rel);
                         generateMishnayot(sample.he, parentHebrew, includeNeshamah, false);
                       }}
-                      className="hover:text-[#1E3A5F] dark:hover:text-[#7DA5D8] underline underline-offset-2 cursor-pointer"
+                      className="min-h-[36px] sm:min-h-0 px-1.5 hover:text-app-accent underline underline-offset-2 cursor-pointer"
                     >
                       {sample.en}
                     </button>
@@ -666,9 +711,9 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
           </div>
 
           {/* Right 5 cols: Dedicated English ↔ Hebrew Name Converter */}
-          <div className="lg:col-span-5 p-6 sm:p-7 rounded-lg border border-stone-200/90 dark:border-stone-800 bg-[#FBF9F5] dark:bg-[#181513] space-y-4">
+          <div className="lg:col-span-5 p-6 sm:p-7 rounded-lg border border-app-hairline bg-app-elevated space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-editorial text-lg font-semibold text-[#1C1917] dark:text-[#EFECE6]">
+              <h2 className="font-editorial text-lg font-semibold text-app-ink">
                 English ↔ Hebrew Converter
               </h2>
               <ArrowLeftRight className="w-4 h-4 text-stone-400" />
@@ -683,7 +728,7 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
               value={converterInput}
               onChange={(e) => setConverterInput(e.target.value)}
               placeholder="Type English or עברית (e.g. Rebecca, חיים)..."
-              className="w-full px-3 py-2 text-sm rounded-md bg-[#F4F0E8]/60 dark:bg-[#141210] border border-stone-300 dark:border-stone-700 text-[#1C1917] dark:text-[#EFECE6] placeholder:text-stone-400 focus:outline-none focus:border-[#1E3A5F] dark:focus:border-[#7DA5D8]"
+              className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-base sm:text-sm rounded-md bg-app-surface border border-app-hairline text-app-ink placeholder:text-stone-400 focus:outline-none focus:border-app-accent"
             />
 
             {converterInput.trim() ? (
@@ -724,7 +769,7 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
                       includeParentLetters
                     );
                   }}
-                  className="w-full py-2 text-xs font-medium rounded-md border border-[#1E3A5F] dark:border-[#7DA5D8] text-[#1E3A5F] dark:text-[#7DA5D8] hover:bg-[#1E3A5F]/10 dark:hover:bg-[#7DA5D8]/10 transition-colors cursor-pointer"
+                  className="w-full min-h-[44px] sm:min-h-0 py-2 text-xs font-medium rounded-md border border-app-accent text-app-accent hover:bg-app-accent-soft transition-colors active:scale-[0.98] cursor-pointer"
                 >
                   Use &ldquo;{converterResult.hebrew}&rdquo; for Memorial Study
                 </button>
@@ -747,7 +792,7 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
                       key={en}
                       type="button"
                       onClick={() => setConverterInput(en)}
-                      className="flex items-center justify-between py-1 hover:text-[#1E3A5F] dark:hover:text-[#7DA5D8] transition-colors cursor-pointer"
+                      className="min-h-[40px] sm:min-h-0 flex items-center justify-between py-1 hover:text-app-accent transition-colors cursor-pointer"
                     >
                       <span>{en}</span>
                       <span className="font-hebrew text-sm">{he}</span>
@@ -788,12 +833,12 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
                   <a
                     key={sel.slotId}
                     href={`#memorial-slot-${idx}`}
-                    className={`w-9 h-9 rounded-md border flex items-center justify-center font-hebrew text-lg transition-colors ${
+                    className={`w-11 h-11 sm:w-9 sm:h-9 rounded-md border flex items-center justify-center font-hebrew text-lg transition-colors active:scale-95 ${
                       sel.studied
-                        ? 'bg-[#1E3A5F] dark:bg-[#2C4F7C] border-[#1E3A5F] dark:border-[#2C4F7C] text-[#FBF9F5]'
+                        ? 'bg-app-accent border-app-accent'
                         : sel.isNeshamahSlot
-                        ? 'bg-[#FBF9F5] dark:bg-[#141210] border-stone-300 dark:border-stone-700 text-stone-600 dark:text-stone-400 hover:border-[#1E3A5F]'
-                        : 'bg-[#FBF9F5] dark:bg-[#141210] border-stone-300 dark:border-stone-700 text-[#1C1917] dark:text-[#EFECE6] hover:border-[#1E3A5F]'
+                        ? 'bg-app-canvas border-app-hairline text-stone-600 dark:text-stone-400 hover:border-app-accent'
+                        : 'bg-app-canvas border-app-hairline text-app-ink hover:border-app-accent'
                     }`}
                     title={`${sel.displayLetter} (${HEBREW_LETTER_NAMES[sel.displayLetter] || sel.letter}) — ${sel.tractateName} ${sel.chapter}:${sel.mishnahNumber}`}
                   >
@@ -803,31 +848,42 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
               </div>
 
               {/* Action Bar */}
-              <div className="no-print mt-6 pt-5 border-t border-stone-200/80 dark:border-stone-800 flex flex-wrap items-center justify-between gap-3">
-                <label className="inline-flex items-center gap-2 text-xs text-stone-600 dark:text-stone-400 cursor-pointer">
+              <div className="no-print mt-6 pt-5 border-t border-app-hairline flex flex-wrap items-center justify-between gap-3">
+                <label className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-2.5 text-xs text-stone-600 dark:text-stone-400 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={showCommentary}
                     onChange={(e) => setShowCommentary(e.target.checked)}
-                    className="rounded border-stone-300 text-[#1E3A5F]"
+                    className="w-4 h-4 rounded border-stone-300 text-[#1E3A5F]"
                   />
                   <span>Show Commentary (also included in PDF)</span>
                 </label>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                   <button
                     type="button"
                     onClick={handleSave}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border border-stone-300 dark:border-stone-700 text-stone-800 dark:text-stone-200 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors cursor-pointer whitespace-nowrap"
+                    className="min-h-[44px] sm:min-h-0 flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border border-app-hairline text-app-ink hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors active:scale-[0.98] cursor-pointer whitespace-nowrap"
                   >
                     {savedNotice ? <Check className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
                     <span>{savedNotice ? 'Saved' : 'Save Study List'}</span>
                   </button>
 
+                  {onShare && (
+                    <button
+                      type="button"
+                      onClick={handleShareMemorial}
+                      className="min-h-[44px] sm:min-h-0 flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border border-app-hairline text-app-ink hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                    >
+                      <Share2 className="w-3.5 h-3.5" />
+                      <span>Share</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border border-stone-300 dark:border-stone-700 text-stone-800 dark:text-stone-200 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors cursor-pointer whitespace-nowrap"
+                    className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border border-app-hairline text-app-ink hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors active:scale-[0.98] cursor-pointer whitespace-nowrap"
                   >
                     <Printer className="w-3.5 h-3.5" />
                     <span>Print</span>
@@ -837,7 +893,7 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
                     type="button"
                     disabled={exportingPdf}
                     onClick={handleExportPdf}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-[#1E3A5F] dark:bg-[#2C4F7C] text-[#FBF9F5] hover:bg-[#162C49] dark:hover:bg-[#366096] disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-app-accent disabled:opacity-50 transition-colors active:scale-[0.98] cursor-pointer whitespace-nowrap"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>{exportingPdf ? 'Creating PDF...' : 'Download Memorial PDF'}</span>
@@ -882,15 +938,15 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="no-print flex items-center gap-1.5">
+                      <div className="no-print flex items-center gap-1 sm:gap-1.5">
                         {alternativesCount > 1 && (
                           <button
                             type="button"
                             onClick={() => handleSwapMishnah(idx)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-stone-300/80 dark:border-stone-700/80 text-stone-600 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                            className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1 px-3 sm:px-2.5 py-1.5 sm:py-1 text-xs rounded-md border border-app-hairline text-app-secondary hover:bg-stone-200/50 dark:hover:bg-stone-800 transition-colors active:scale-95 cursor-pointer"
                             title={`Cycle through ${alternativesCount} Mishnayot starting with ${sel.letter}`}
                           >
-                            <RefreshCw className="w-3 h-3" />
+                            <RefreshCw className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                             <span>Swap</span>
                           </button>
                         )}
@@ -898,7 +954,7 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenInReader(sel.sefariaSlug, sel.chapter, sel.mishnahNumber)}
-                          className="p-1.5 rounded-md text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
+                          className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-1.5 rounded-md flex items-center justify-center text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 active:scale-95 cursor-pointer"
                           title="Open full chapter in Reader"
                           aria-label="Open full chapter in Reader"
                         >
@@ -920,9 +976,9 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
                               explanation: sel.explanation,
                             })
                           }
-                          className={`p-1.5 rounded-md cursor-pointer ${
+                          className={`min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-1.5 rounded-md flex items-center justify-center active:scale-95 cursor-pointer ${
                             isFav
-                              ? 'text-[#1E3A5F] dark:text-[#7DA5D8]'
+                              ? 'text-app-accent'
                               : 'text-stone-400 hover:text-stone-700 dark:hover:text-stone-200'
                           }`}
                           aria-label={isFav ? 'Remove from favorites' : 'Save to favorites'}
@@ -933,10 +989,10 @@ export const MemorialView: React.FC<MemorialViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleToggleSlotStudied(idx)}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                          className={`min-h-[44px] sm:min-h-0 inline-flex items-center gap-1 px-3 sm:px-2.5 py-1.5 sm:py-1 text-xs font-medium rounded-md transition-colors active:scale-95 cursor-pointer ${
                             sel.studied
-                              ? 'bg-[#1E3A5F] dark:bg-[#2C4F7C] text-[#FBF9F5]'
-                              : 'border border-stone-300/80 dark:border-stone-700/80 text-stone-600 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800'
+                              ? 'bg-app-accent'
+                              : 'border border-app-hairline text-app-secondary hover:bg-stone-200/50 dark:hover:bg-stone-800'
                           }`}
                         >
                           <Check className="w-3.5 h-3.5" />

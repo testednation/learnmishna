@@ -50,8 +50,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           onClick={() => setShowGuideModal(true)}
           className={
             variant === 'primary'
-              ? 'inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md bg-[#1E3A5F] text-[#FBF9F5] hover:bg-[#162C49] dark:bg-[#2C4F7C] dark:hover:bg-[#366096] transition-colors whitespace-nowrap shrink-0 cursor-pointer'
-              : 'inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md border border-stone-300 dark:border-stone-700 text-stone-800 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer'
+              ? 'min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-md bg-app-accent transition-colors whitespace-nowrap shrink-0 cursor-pointer'
+              : 'min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md border border-app-hairline text-app-ink hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer'
           }
         >
           <Smartphone className="w-4 h-4" />
@@ -60,23 +60,24 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
         {showGuideModal && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[1px] sm:p-4"
             role="dialog"
             aria-modal="true"
             aria-labelledby="pwa-install-title"
           >
-            <div className="w-full max-w-md rounded-lg bg-[#FBF9F5] dark:bg-[#1C1917] border border-stone-200 dark:border-stone-800 p-6 shadow-xl">
+            <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-lg bg-app-elevated border-t sm:border border-app-hairline px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6 shadow-xl">
+              <div className="sm:hidden w-10 h-1.5 rounded-full bg-stone-300 dark:bg-stone-700 mx-auto mb-3" />
               <div className="flex items-start justify-between gap-4">
                 <h3
                   id="pwa-install-title"
-                  className="font-editorial text-xl font-semibold text-[#1C1917] dark:text-[#EFECE6]"
+                  className="font-editorial text-xl font-semibold text-app-ink"
                 >
                   Install Seder Mishnah Offline
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowGuideModal(false)}
-                  className="p-1 text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 -mr-2 -mt-2 sm:m-0 flex items-center justify-center p-1 text-stone-500 hover:text-app-ink cursor-pointer"
                   aria-label="Close install instructions"
                 >
                   <X className="w-5 h-5" />
@@ -84,7 +85,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               </div>
 
               {isIOS ? (
-                <ol className="mt-4 space-y-2.5 text-sm text-stone-700 dark:text-stone-300 leading-relaxed list-decimal list-inside">
+                <ol className="mt-4 space-y-2.5 text-sm text-app-secondary leading-relaxed list-decimal list-inside">
                   <li>
                     Open this page in <strong>Safari</strong> on your iPhone or iPad.
                   </li>
@@ -99,7 +100,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                   </li>
                 </ol>
               ) : (
-                <div className="mt-4 space-y-3 text-sm text-stone-700 dark:text-stone-300 leading-relaxed">
+                <div className="mt-4 space-y-3 text-sm text-app-secondary leading-relaxed">
                   <p>
                     This application includes a full Progressive Web App manifest and service worker for offline use.
                   </p>
@@ -121,9 +122,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowGuideModal(false)}
-                  className="px-4 py-2 text-sm font-medium rounded-md bg-stone-200 dark:bg-stone-800 text-stone-900 dark:text-stone-100 hover:bg-stone-300 dark:hover:bg-stone-700 transition-colors cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 text-sm font-medium rounded-lg sm:rounded-md bg-app-accent transition-colors cursor-pointer"
                 >
-                  Close
+                  Done
                 </button>
               </div>
             </div>

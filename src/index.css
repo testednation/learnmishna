@@ -8,11 +8,109 @@
     --font-hebrew: 'Frank Ruhl Libre', 'David', 'Times New Roman', serif;
     --reader-english-font: 'Source Serif 4', Georgia, 'Times New Roman', serif;
     --reader-hebrew-font: 'Frank Ruhl Libre', 'David', 'Times New Roman', serif;
+
+    /* Dynamic Reading Theme & Accent Tokens */
+    --app-canvas: #FBF9F5;
+    --app-surface: #F4F0E8;
+    --app-surface-elevated: #FBF9F5;
+    --app-ink: #1C1917;
+    --app-ink-secondary: #44403C;
+    --app-border: #E7E2D8;
+    --app-accent: #1E3A5F;
+    --app-accent-hover: #162C49;
+    --app-accent-soft: rgba(30, 58, 95, 0.1);
+    --app-accent-border: rgba(30, 58, 95, 0.32);
+    --app-accent-fg: #FBF9F5;
   }
 
+  .dark {
+    --app-canvas: #141210;
+    --app-surface: #1C1917;
+    --app-surface-elevated: #26221E;
+    --app-ink: #EFECE6;
+    --app-ink-secondary: #D6D1C8;
+    --app-border: #2B2723;
+    --app-accent: #7DA5D8;
+    --app-accent-hover: #95B8E3;
+    --app-accent-soft: rgba(125, 165, 216, 0.16);
+    --app-accent-border: rgba(125, 165, 216, 0.38);
+    --app-accent-fg: #141210;
+  }
+
+  html,
   body {
     font-family: var(--font-sans);
+    background-color: var(--app-canvas);
+    color: var(--app-ink);
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
   }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+}
+
+/* Hide horizontal scrollbar on mobile swipeable strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Semantic appearance utilities driven by active page theme & accent color */
+.bg-app-canvas {
+  background-color: var(--app-canvas);
+}
+
+.bg-app-surface {
+  background-color: var(--app-surface);
+}
+
+.bg-app-elevated {
+  background-color: var(--app-surface-elevated);
+}
+
+.text-app-ink {
+  color: var(--app-ink);
+}
+
+.text-app-secondary {
+  color: var(--app-ink-secondary);
+}
+
+.border-app-hairline {
+  border-color: var(--app-border);
+}
+
+.text-app-accent {
+  color: var(--app-accent);
+}
+
+.bg-app-accent {
+  background-color: var(--app-accent);
+  color: var(--app-accent-fg);
+}
+
+.bg-app-accent:hover:not(:disabled) {
+  background-color: var(--app-accent-hover);
+}
+
+.bg-app-accent-soft {
+  background-color: var(--app-accent-soft);
+}
+
+.border-app-accent {
+  border-color: var(--app-accent);
+}
+
+.border-app-accent-soft {
+  border-color: var(--app-accent-border);
 }
 
 .font-editorial {

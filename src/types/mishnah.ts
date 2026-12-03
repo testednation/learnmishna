@@ -104,24 +104,35 @@ export type HebrewFontId =
   | 'frank-ruhl'
   | 'david-libre'
   | 'noto-serif-he'
+  | 'bona-nova'
+  | 'noto-rashi'
   | 'heebo'
-  | 'assistant';
+  | 'assistant'
+  | 'rubik';
 
 export type EnglishFontId =
   | 'source-serif'
   | 'literata'
   | 'lora'
+  | 'eb-garamond'
+  | 'crimson-pro'
+  | 'merriweather'
   | 'atkinson'
   | 'jakarta-sans';
+
+export type PageThemeId = 'parchment' | 'sepia' | 'paper' | 'night';
+export type AccentColorId = 'tekhelet' | 'cedar' | 'olive' | 'slate';
 
 export type LineSpacingId = 'compact' | 'comfortable' | 'generous';
 export type BilingualLayout = 'stacked' | 'side-by-side';
 
 export type DisplayMode = 'bilingual' | 'hebrew' | 'english';
-export type AppTab = 'reader' | 'memorial' | 'favorites' | 'offline';
+export type AppTab = 'reader' | 'stories' | 'memorial' | 'favorites' | 'offline';
 
 export interface ReaderPreferences {
   theme: 'light' | 'dark';
+  pageTheme: PageThemeId;
+  accentColor: AccentColorId;
   displayMode: DisplayMode;
   bilingualLayout: BilingualLayout;
   showCommentary: boolean;
@@ -149,3 +160,59 @@ export interface DailyGoalState {
   targetPerDay: number;
   history: Record<string, string[]>; // YYYY-MM-DD -> array of unique mishnah IDs studied that day
 }
+
+export type StoryCategory =
+  | 'power-of-mishnah'
+  | 'sages-and-avot'
+  | 'lilui-nishmat'
+  | 'midot-and-chesed';
+
+export interface MishnahStory {
+  id: string;
+  title: string;
+  subtitle: string;
+  category: StoryCategory;
+  sourceName: 'Chabad.org' | 'Aish.com' | 'OU Torah' | 'Torah.org';
+  sourceUrl: string;
+  sourceAttribution: string;
+  readMinutes: number;
+  relatedSlug: string;
+  relatedTractate: string;
+  relatedTractateHe: string;
+  relatedChapter: number;
+  relatedMishnah: number;
+  hebrewQuote: string;
+  englishQuote: string;
+  paragraphs: string[];
+  lesson: string;
+}
+
+export interface SharePayload {
+  kind: 'mishnah' | 'chapter' | 'memorial' | 'story';
+  title: string;
+  subtitle?: string;
+  hebrewText?: string;
+  englishText?: string;
+  reference: string;
+  url: string;
+  plainText: string;
+}
+
+export type StudyPlanScopeType = 'shas' | 'order' | 'tractate';
+
+export interface StudyPlan {
+  id: string;
+  title: string;
+  scopeType: StudyPlanScopeType;
+  scopeId: string; // 'all' | orderId | sefariaSlug
+  targetDate: string; // YYYY-MM-DD
+  createdAt: number;
+}
+
+export interface ChazarahRecord {
+  mishnahId: string;
+  reviewCount: number; // 0 = initial study; 1 = 1d done; 2 = 7d done; 3 = 30d done; 4+ = 90d
+  lastReviewedAt: string; // YYYY-MM-DD
+  nextDueDate: string; // YYYY-MM-DD
+}
+

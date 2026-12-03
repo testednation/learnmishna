@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Columns2,
   Copy,
+  Download,
   FileText,
   Highlighter,
   Keyboard,
@@ -18,10 +19,15 @@ import {
   Printer,
   RefreshCw,
   Rows2,
+  ScrollText,
+  Search,
+  Share2,
   SlidersHorizontal,
   Sun,
   X,
 } from 'lucide-react';
+import { findGlossaryTermsInText } from '../data/mishnaicGlossary';
+import { getStoriesForMishnah } from '../data/mishnahStories';
 import {
   getAdjacentChapter,
   ORDER_BY_ID,
@@ -36,6 +42,7 @@ import type {
   HighlightItem,
   MishnahItem,
   ReaderPreferences,
+  SharePayload,
 } from '../types/mishnah';
 import { numberToHebrew } from '../utils/hebrewUtils';
 import { isEditableTarget } from '../utils/keyboard';
@@ -45,8 +52,10 @@ import {
   HEBREW_FONT_OPTIONS,
   LINE_SPACING_OPTIONS,
 } from '../utils/readerFonts';
+import { ACCENT_COLOR_OPTIONS, PAGE_THEME_OPTIONS } from '../utils/readerThemes';
 import { DailyGoalControl } from './DailyGoalControl';
 import { HIGHLIGHT_SWATCHES, HighlightedText } from './HighlightedText';
+import type { SearchReferenceTab } from './SearchReferenceModal';
 
 interface MishnahReaderProps {
   chapterData: ChapterData | null;
@@ -75,10 +84,16 @@ interface MishnahReaderProps {
   onUpdateMishnahNote: (mishnahId: string, note: string) => void;
   onAddHighlight: (item: Omit<HighlightItem, 'id' | 'createdAt'>) => void;
   onRemoveHighlight: (id: string) => void;
+  onShare: (payload: SharePayload) => void;
+  onOpenStory: (storyId: string) => void;
   onRetry: () => void;
   onOpenOfflineTab: () => void;
   onOpenShortcuts: () => void;
   onShortcutFeedback?: (message: string) => void;
+  onOpenStudyHistory?: () => void;
+  onOpenSearchModal?: (tab?: SearchReferenceTab, query?: string) => void;
+  exportingPdf?: boolean;
+  onDownloadPdf?: () => void;
 }
 
 const HEBREW_SIZES = [
@@ -142,14 +157,23 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
   onUpdateMishnahNote,
   onAddHighlight,
   onRemoveHighlight,
+  onShare,
+  onOpenStory,
   onRetry,
   onOpenOfflineTab,
   onOpenShortcuts,
   onShortcutFeedback,
+  onOpenStudyHistory,
+  onOpenSearchModal,
+  exportingPdf = false,
+  onDownloadPdf,
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [expandedCommentary, setExpandedCommentary] = useState<Record<number, boolean>>({});
   const [openNoteEditors, setOpenNoteEditors] = useState<Record<string, boolean>>({});
+  const [activeGlossaryByMishnah, setActiveGlossaryByMishnah] = useState<
+    Record<number, string | null>
+  >({});
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
   const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
   const [selectionMenu, setSelectionMenu] = useState<SelectionMenuState | null>(null);
@@ -163,6 +187,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const restoredChapterKeyRef = useRef<string | null>(null);
   const savePlaceTimerRef = useRef<number | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
 
   const tractate = TRACTATE_BY_SLUG[currentSlug];
   const order = tractate ? ORDER_BY_ID[tractate.orderId] : undefined;
@@ -208,6 +233,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
     setFocusedMishnahNumber(null);
     setExpandedCommentary({});
     setOpenNoteEditors({});
+    setActiveGlossaryByMishnah({});
     setScrollProgress(0);
   }, [currentSlug, currentChapter]);
 
@@ -298,6 +324,44 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
     setScrollProgress(pct);
   };
 
+  const handleReaderTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) {
+      touchStartRef.current = null;
+      return;
+    }
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('button, a, input, textarea, [data-no-swipe="true"]')) {
+      touchStartRef.current = null;
+      return;
+    }
+    const t = e.touches[0];
+    touchStartRef.current = { x: t.clientX, y: t.clientY, time: Date.now() };
+  };
+
+  const handleReaderTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || e.changedTouches.length !== 1) return;
+    if (window.getSelection()?.toString().trim()) return;
+
+    const end = e.changedTouches[0];
+    const dx = end.clientX - start.x;
+    const dy = end.clientY - start.y;
+    const elapsed = Date.now() - start.time;
+
+    if (elapsed > 500 || Math.abs(dx) < 76 || Math.abs(dy) > 48 || Math.abs(dx) < Math.abs(dy) * 1.6) {
+      return;
+    }
+
+    if (dx < 0 && nextChapterRef) {
+      onNavigateChapter(nextChapterRef.slug, nextChapterRef.chapter, 1);
+      onShortcutFeedback?.(`${nextChapterRef.tractateName} · Chapter ${nextChapterRef.chapter}`);
+    } else if (dx > 0 && prevChapterRef) {
+      onNavigateChapter(prevChapterRef.slug, prevChapterRef.chapter, 1);
+      onShortcutFeedback?.(`${prevChapterRef.tractateName} · Chapter ${prevChapterRef.chapter}`);
+    }
+  };
+
   const jumpToMishnah = (num: number) => {
     setVisibleMishnahNumber(num);
     setFocusedMishnahNumber(num);
@@ -318,6 +382,67 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
     }
   };
 
+  const buildMishnahSharePayload = (m: MishnahItem): SharePayload => {
+    const baseUrl = `${window.location.origin}${window.location.pathname}`;
+    const url = `${baseUrl}?slug=${encodeURIComponent(currentSlug)}&ch=${currentChapter}&m=${m.number}`;
+    const refEn = `${tractate?.name ?? currentSlug} ${currentChapter}:${m.number}`;
+    const refHe = `${tractate?.heName ?? ''} ${numberToHebrew(currentChapter)}:${numberToHebrew(
+      m.number
+    )}`.trim();
+    const plainText = [
+      `${refEn}${refHe ? ` (${refHe})` : ''}`,
+      '',
+      m.he,
+      '',
+      m.en,
+      '',
+      `Study in Seder Mishnah: ${url}`,
+    ]
+      .filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''))
+      .join('\n');
+
+    return {
+      kind: 'mishnah',
+      title: refEn,
+      subtitle: refHe || order?.fullName,
+      reference: refEn,
+      hebrewText: m.he,
+      englishText: m.en,
+      plainText,
+      url,
+    };
+  };
+
+  const buildChapterSharePayload = (): SharePayload | null => {
+    if (!chapterData || chapterData.mishnayot.length === 0) return null;
+    const baseUrl = `${window.location.origin}${window.location.pathname}`;
+    const url = `${baseUrl}?slug=${encodeURIComponent(currentSlug)}&ch=${currentChapter}`;
+    const title = `${tractate?.name ?? currentSlug} · Chapter ${currentChapter}`;
+    const subtitle = `${tractate?.heName ?? ''} פרק ${numberToHebrew(currentChapter)} · ${chapterData.mishnayot.length} Mishnayot`.trim();
+    const first = chapterData.mishnayot[0];
+    const plainText = [
+      title,
+      subtitle,
+      '',
+      `Mishnah 1:`,
+      first.he,
+      first.en,
+      '',
+      `Read the full chapter (${chapterData.mishnayot.length} Mishnayot): ${url}`,
+    ].join('\n');
+
+    return {
+      kind: 'chapter',
+      title,
+      subtitle,
+      reference: `${tractate?.name ?? currentSlug} Ch. ${currentChapter}`,
+      hebrewText: first.he,
+      englishText: first.en,
+      plainText,
+      url,
+    };
+  };
+
   const handleTextSelection = (mishnahNumber: number, language: 'he' | 'en') => {
     setTimeout(() => {
       const sel = window.getSelection();
@@ -335,7 +460,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
       if (rect.width === 0 && rect.height === 0) return;
 
       const top = Math.max(64, rect.top - 52);
-      const left = Math.max(16, Math.min(window.innerWidth - 220, rect.left + rect.width / 2 - 96));
+      const left = Math.max(12, Math.min(window.innerWidth - 208, rect.left + rect.width / 2 - 96));
       setSelectionMenu({ quote, mishnahNumber, language, top, left });
     }, 10);
   };
@@ -557,17 +682,17 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
   ];
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 bg-[#FBF9F5] dark:bg-[#141210]">
+    <div className="flex-1 flex flex-col min-w-0 bg-app-canvas text-app-ink">
       {/* Calm, Single-Row Workspace Toolbar with Live Position & Reading Progress Bar */}
-      <div className="no-print sticky top-0 z-20 relative bg-[#FBF9F5]/95 dark:bg-[#141210]/95 backdrop-blur-sm border-b border-stone-200/80 dark:border-stone-800/80">
-        <div className="flex items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 py-2">
+      <div className="no-print sticky top-0 z-20 relative pt-[env(safe-area-inset-top)] md:pt-0 bg-app-canvas/95 backdrop-blur-sm border-b border-app-hairline">
+        <div className="flex items-center justify-between gap-2 sm:gap-3 px-2.5 sm:px-6 py-1.5 sm:py-2">
           {/* Left: TOC Toggle + Live Reading Breadcrumb */}
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
             {!prefs.focusMode && (
               <button
                 type="button"
                 onClick={onToggleSidebar}
-                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-2 rounded-md text-stone-600 dark:text-stone-400 hover:text-[#1C1917] dark:hover:text-[#EFECE6] hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition-colors cursor-pointer shrink-0 inline-flex items-center justify-center gap-1.5"
+                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2 sm:p-2 rounded-md text-stone-600 dark:text-stone-400 hover:text-app-ink hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition-colors active:scale-95 cursor-pointer shrink-0 inline-flex items-center justify-center gap-1.5"
                 aria-label={sidebarOpen ? 'Hide table of contents' : 'Show table of contents'}
                 title={sidebarOpen ? 'Hide Table of Contents (T)' : 'Show Table of Contents (T)'}
               >
@@ -576,14 +701,14 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
               </button>
             )}
 
-            <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0 truncate">
+            <div className="flex items-center gap-1 sm:gap-1.5 text-xs text-stone-500 dark:text-stone-400 min-w-0 truncate">
               {order && <span className="hidden xl:inline whitespace-nowrap">{order.name}</span>}
               {order && (
                 <span className="hidden xl:inline" aria-hidden="true">
                   ·
                 </span>
               )}
-              <span className="font-medium text-[#1C1917] dark:text-[#EFECE6] truncate">
+              <span className="font-medium text-app-ink truncate">
                 {tractate?.name ?? currentSlug}
               </span>
               <span aria-hidden="true">·</span>
@@ -591,7 +716,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
               {chapterData && chapterData.mishnayot.length > 0 && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="whitespace-nowrap tabular-nums text-[#1E3A5F] dark:text-[#7DA5D8] font-medium">
+                  <span className="whitespace-nowrap tabular-nums text-app-accent font-medium">
                     M. {visibleMishnahNumber}
                   </span>
                 </>
@@ -599,16 +724,27 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
             </div>
           </div>
 
-          {/* Mobile Compact Trigger for Goal + Display Bottom Sheet */}
+          {/* Mobile Compact Trigger for Goal + Focus Exit + Display Bottom Sheet */}
           <div className="flex sm:hidden items-center gap-1 shrink-0">
+            {prefs.focusMode && (
+              <button
+                type="button"
+                onClick={() => onUpdatePrefs({ focusMode: false })}
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-md bg-app-accent active:scale-95 transition-transform cursor-pointer"
+                aria-label="Exit distraction-free mode"
+              >
+                <Minimize2 className="w-4 h-4" />
+              </button>
+            )}
             <DailyGoalControl
               dailyGoal={dailyGoal}
               onUpdateTarget={onUpdateDailyGoalTarget}
+              onOpenStudyHistory={onOpenStudyHistory}
             />
             <button
               type="button"
               onClick={() => setMobileSettingsOpen(true)}
-              className="min-h-[44px] px-2.5 py-2 rounded-md border border-stone-300/80 dark:border-stone-700/80 text-xs font-medium text-stone-700 dark:text-stone-200 inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[44px] px-2.5 py-2 rounded-md border border-app-hairline text-xs font-medium text-app-ink inline-flex items-center gap-1.5 active:scale-95 transition-transform cursor-pointer"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>Display</span>
@@ -620,10 +756,11 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
             <DailyGoalControl
               dailyGoal={dailyGoal}
               onUpdateTarget={onUpdateDailyGoalTarget}
+              onOpenStudyHistory={onOpenStudyHistory}
             />
 
             <div
-              className="inline-flex items-center p-0.5 rounded-md bg-stone-200/70 dark:bg-stone-800/80"
+              className="inline-flex items-center p-0.5 rounded-md bg-app-surface border border-app-hairline"
               role="group"
               aria-label="Text language mode"
             >
@@ -634,8 +771,8 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                   onClick={() => onUpdatePrefs({ displayMode: mode.id })}
                   className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     prefs.displayMode === mode.id
-                      ? 'bg-[#FBF9F5] dark:bg-[#26221E] text-[#1C1917] dark:text-[#EFECE6] shadow-xs'
-                      : 'text-stone-600 dark:text-stone-400 hover:text-[#1C1917] dark:hover:text-[#EFECE6]'
+                      ? 'bg-app-elevated text-app-ink shadow-xs'
+                      : 'text-stone-600 dark:text-stone-400 hover:text-app-ink'
                   }`}
                 >
                   {mode.label}
@@ -649,14 +786,14 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
               title="Toggle commentary (C)"
               className={`px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 prefs.showCommentary
-                  ? 'border-[#1E3A5F] dark:border-[#7DA5D8] bg-[#1E3A5F]/10 dark:bg-[#7DA5D8]/15 text-[#1E3A5F] dark:text-[#7DA5D8]'
-                  : 'border-stone-300/80 dark:border-stone-700/80 text-stone-600 dark:text-stone-400 hover:text-[#1C1917] dark:hover:text-[#EFECE6]'
+                  ? 'border-app-accent bg-app-accent-soft text-app-accent'
+                  : 'border-app-hairline text-stone-600 dark:text-stone-400 hover:text-app-ink'
               }`}
             >
               Commentary
             </button>
 
-            {/* Unified Display, Layout & Typography Popover */}
+            {/* Unified Display, Theme, Colors, Layout & Typography Popover */}
             <div className="relative">
               <button
                 type="button"
@@ -664,10 +801,10 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                 aria-expanded={displayMenuOpen}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   displayMenuOpen
-                    ? 'border-[#1E3A5F] dark:border-[#7DA5D8] bg-[#1E3A5F]/10 dark:bg-[#7DA5D8]/15 text-[#1E3A5F] dark:text-[#7DA5D8]'
-                    : 'border-stone-300/80 dark:border-stone-700/80 text-stone-600 dark:text-stone-400 hover:text-[#1C1917] dark:hover:text-[#EFECE6]'
+                    ? 'border-app-accent bg-app-accent-soft text-app-accent'
+                    : 'border-app-hairline text-stone-600 dark:text-stone-400 hover:text-app-ink'
                 }`}
-                title="Fonts, text size, spacing, and reading layout"
+                title="Page theme, accent colors, fonts, text size, spacing, and reading layout"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
                 <span>Display</span>
@@ -682,36 +819,109 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                   />
                   <div
                     role="dialog"
-                    aria-label="Reader display and typography settings"
-                    className="absolute right-0 mt-2 z-40 w-80 max-h-[80vh] overflow-y-auto rounded-lg bg-[#FBF9F5] dark:bg-[#1C1917] border border-stone-200 dark:border-stone-800 shadow-xl p-4 space-y-4"
+                    aria-label="Reader display, colors, and typography settings"
+                    className="absolute right-0 mt-2 z-40 w-[340px] max-h-[82vh] overflow-y-auto rounded-lg bg-app-elevated border border-app-hairline shadow-xl p-4 space-y-4"
                   >
                     <div className="flex items-center justify-between">
-                      <p className="text-xs font-semibold text-[#1C1917] dark:text-[#EFECE6]">
-                        Reading Display
+                      <p className="text-xs font-semibold text-app-ink">
+                        Reading Display &amp; Colors
                       </p>
                       <button
                         type="button"
                         onClick={() => setDisplayMenuOpen(false)}
-                        className="p-1 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
+                        className="p-1 text-stone-400 hover:text-app-ink cursor-pointer"
                         aria-label="Close display settings"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
 
+                    {/* Page Theme Swatches */}
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-medium text-stone-500 dark:text-stone-400">
+                        Page Theme
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {PAGE_THEME_OPTIONS.map((t) => {
+                          const active = (prefs.pageTheme || 'parchment') === t.id;
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() =>
+                                onUpdatePrefs({
+                                  pageTheme: t.id,
+                                  theme: t.isDark ? 'dark' : 'light',
+                                })
+                              }
+                              className={`px-2.5 py-2 rounded-md border text-left flex items-center gap-2 transition-colors cursor-pointer ${
+                                active
+                                  ? 'border-app-accent bg-app-accent-soft'
+                                  : 'border-app-hairline hover:border-stone-400 dark:hover:border-stone-600'
+                              }`}
+                            >
+                              <span
+                                className="w-4 h-4 rounded-full border border-stone-400/60 shrink-0"
+                                style={{ backgroundColor: t.swatchBg }}
+                                aria-hidden="true"
+                              />
+                              <span className="text-xs font-medium text-app-ink truncate">
+                                {t.label}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Accent Color Swatches */}
+                    <div className="space-y-1.5 pt-2 border-t border-app-hairline">
+                      <p className="text-[11px] font-medium text-stone-500 dark:text-stone-400">
+                        Accent Color
+                      </p>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {ACCENT_COLOR_OPTIONS.map((a) => {
+                          const active = (prefs.accentColor || 'tekhelet') === a.id;
+                          const swatch = prefs.theme === 'dark' ? a.dark.main : a.light.main;
+                          return (
+                            <button
+                              key={a.id}
+                              type="button"
+                              onClick={() => onUpdatePrefs({ accentColor: a.id })}
+                              title={`${a.label} — ${a.note}`}
+                              className={`py-2 px-1.5 rounded-md border flex flex-col items-center gap-1 transition-colors cursor-pointer ${
+                                active
+                                  ? 'border-app-accent bg-app-accent-soft'
+                                  : 'border-app-hairline hover:border-stone-400 dark:hover:border-stone-600'
+                              }`}
+                            >
+                              <span
+                                className="w-4 h-4 rounded-full border border-black/15"
+                                style={{ backgroundColor: swatch }}
+                                aria-hidden="true"
+                              />
+                              <span className="text-[11px] font-medium text-app-ink">
+                                {a.label}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
                     {/* Text Size */}
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center justify-between gap-3 pt-2 border-t border-app-hairline">
                       <span className="text-xs font-medium text-stone-600 dark:text-stone-400">
                         Text Size
                       </span>
-                      <div className="inline-flex items-center border border-stone-300/80 dark:border-stone-700/80 rounded-md divide-x divide-stone-300/80 dark:divide-stone-700/80">
+                      <div className="inline-flex items-center border border-app-hairline rounded-md divide-x divide-stone-300/80 dark:divide-stone-700/80">
                         <button
                           type="button"
                           onClick={() =>
                             onUpdatePrefs({ fontSizeStep: Math.max(-2, prefs.fontSizeStep - 1) })
                           }
                           disabled={prefs.fontSizeStep <= -2}
-                          className="px-3 py-1 text-xs font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 disabled:opacity-35 cursor-pointer"
+                          className="px-3 py-1 text-xs font-medium text-app-ink hover:bg-stone-200/50 dark:hover:bg-stone-800/60 disabled:opacity-35 cursor-pointer"
                           title="Smaller text (-)"
                         >
                           A-
@@ -719,7 +929,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                         <button
                           type="button"
                           onClick={() => onUpdatePrefs({ fontSizeStep: 0 })}
-                          className="px-2.5 py-1 text-[11px] tabular-nums text-stone-500 dark:text-stone-400 hover:text-[#1C1917] dark:hover:text-[#EFECE6] cursor-pointer"
+                          className="px-2.5 py-1 text-[11px] tabular-nums text-stone-500 dark:text-stone-400 hover:text-app-ink cursor-pointer"
                           title="Reset text size"
                         >
                           {Math.round(100 + prefs.fontSizeStep * 10)}%
@@ -730,7 +940,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                             onUpdatePrefs({ fontSizeStep: Math.min(3, prefs.fontSizeStep + 1) })
                           }
                           disabled={prefs.fontSizeStep >= 3}
-                          className="px-3 py-1 text-xs font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800/60 disabled:opacity-35 cursor-pointer"
+                          className="px-3 py-1 text-xs font-medium text-app-ink hover:bg-stone-200/50 dark:hover:bg-stone-800/60 disabled:opacity-35 cursor-pointer"
                           title="Larger text (+)"
                         >
                           A+
@@ -740,11 +950,11 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
 
                     {/* Bilingual Layout Switch */}
                     {prefs.displayMode === 'bilingual' && (
-                      <div className="space-y-1.5 pt-2 border-t border-stone-200 dark:border-stone-800">
+                      <div className="space-y-1.5 pt-2 border-t border-app-hairline">
                         <p className="text-[11px] font-medium text-stone-500 dark:text-stone-400">
                           Bilingual Layout
                         </p>
-                        <div className="grid grid-cols-2 gap-1 p-0.5 rounded-md bg-stone-200/70 dark:bg-stone-800">
+                        <div className="grid grid-cols-2 gap-1 p-0.5 rounded-md bg-app-surface">
                           {layoutOptions.map((opt) => {
                             const Icon = opt.icon;
                             const active = (prefs.bilingualLayout || 'stacked') === opt.id;
@@ -755,7 +965,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                                 onClick={() => onUpdatePrefs({ bilingualLayout: opt.id })}
                                 className={`py-1.5 px-2 text-xs font-medium rounded transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                                   active
-                                    ? 'bg-[#FBF9F5] dark:bg-[#26221E] text-[#1C1917] dark:text-[#EFECE6] shadow-xs'
+                                    ? 'bg-app-elevated text-app-ink shadow-xs'
                                     : 'text-stone-600 dark:text-stone-400'
                                 }`}
                               >
@@ -769,11 +979,11 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                     )}
 
                     {/* Line Spacing */}
-                    <div className="space-y-1.5 pt-2 border-t border-stone-200 dark:border-stone-800">
+                    <div className="space-y-1.5 pt-2 border-t border-app-hairline">
                       <p className="text-[11px] font-medium text-stone-500 dark:text-stone-400">
                         Line Spacing
                       </p>
-                      <div className="grid grid-cols-3 gap-1 p-0.5 rounded-md bg-stone-200/70 dark:bg-stone-800">
+                      <div className="grid grid-cols-3 gap-1 p-0.5 rounded-md bg-app-surface">
                         {LINE_SPACING_OPTIONS.map((opt) => (
                           <button
                             key={opt.id}
@@ -781,7 +991,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                             onClick={() => onUpdatePrefs({ lineSpacing: opt.id })}
                             className={`py-1.5 text-xs font-medium rounded transition-colors cursor-pointer ${
                               (prefs.lineSpacing || 'comfortable') === opt.id
-                                ? 'bg-[#FBF9F5] dark:bg-[#26221E] text-[#1C1917] dark:text-[#EFECE6] shadow-xs'
+                                ? 'bg-app-elevated text-app-ink shadow-xs'
                                 : 'text-stone-600 dark:text-stone-400'
                             }`}
                           >
@@ -791,10 +1001,10 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                       </div>
                     </div>
 
-                    {/* Hebrew Reader Fonts */}
-                    <div className="space-y-1.5 pt-2 border-t border-stone-200 dark:border-stone-800">
+                    {/* Hebrew Reader Fonts (8 curated scripts) */}
+                    <div className="space-y-1.5 pt-2 border-t border-app-hairline">
                       <p className="text-[11px] font-medium text-stone-500 dark:text-stone-400">
-                        Hebrew Script
+                        Hebrew Script ({HEBREW_FONT_OPTIONS.length})
                       </p>
                       <div className="space-y-1">
                         {HEBREW_FONT_OPTIONS.map((font) => {
@@ -806,12 +1016,12 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                               onClick={() => onUpdatePrefs({ hebrewFont: font.id })}
                               className={`w-full px-3 py-2 rounded-md border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                                 active
-                                  ? 'border-[#1E3A5F] dark:border-[#7DA5D8] bg-[#1E3A5F]/8 dark:bg-[#7DA5D8]/12'
+                                  ? 'border-app-accent bg-app-accent-soft'
                                   : 'border-transparent hover:bg-stone-200/50 dark:hover:bg-stone-800/60'
                               }`}
                             >
                               <div className="min-w-0">
-                                <span className="block text-xs font-medium text-[#1C1917] dark:text-[#EFECE6]">
+                                <span className="block text-xs font-medium text-app-ink">
                                   {font.label}
                                 </span>
                                 <span className="block text-[10px] text-stone-500 dark:text-stone-400">
@@ -821,7 +1031,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                               <span
                                 dir="rtl"
                                 style={{ fontFamily: font.fontFamily }}
-                                className="text-base text-[#1C1917] dark:text-[#EFECE6] shrink-0"
+                                className="text-base text-app-ink shrink-0"
                               >
                                 שְׁמַע
                               </span>
@@ -831,10 +1041,10 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                       </div>
                     </div>
 
-                    {/* English Reader Fonts */}
-                    <div className="space-y-1.5 pt-2 border-t border-stone-200 dark:border-stone-800">
+                    {/* English Reader Fonts (8 curated typefaces) */}
+                    <div className="space-y-1.5 pt-2 border-t border-app-hairline">
                       <p className="text-[11px] font-medium text-stone-500 dark:text-stone-400">
-                        English Translation &amp; Commentary
+                        English Translation &amp; Commentary ({ENGLISH_FONT_OPTIONS.length})
                       </p>
                       <div className="space-y-1">
                         {ENGLISH_FONT_OPTIONS.map((font) => {
@@ -846,14 +1056,14 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                               onClick={() => onUpdatePrefs({ englishFont: font.id })}
                               className={`w-full px-3 py-2 rounded-md border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                                 active
-                                  ? 'border-[#1E3A5F] dark:border-[#7DA5D8] bg-[#1E3A5F]/8 dark:bg-[#7DA5D8]/12'
+                                  ? 'border-app-accent bg-app-accent-soft'
                                   : 'border-transparent hover:bg-stone-200/50 dark:hover:bg-stone-800/60'
                               }`}
                             >
                               <div className="min-w-0">
                                 <span
                                   style={{ fontFamily: font.fontFamily }}
-                                  className="block text-sm text-[#1C1917] dark:text-[#EFECE6]"
+                                  className="block text-sm text-app-ink"
                                 >
                                   {font.label}
                                 </span>
@@ -862,7 +1072,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                                 </span>
                               </div>
                               {active && (
-                                <Check className="w-3.5 h-3.5 text-[#1E3A5F] dark:text-[#7DA5D8] shrink-0" />
+                                <Check className="w-3.5 h-3.5 text-app-accent shrink-0" />
                               )}
                             </button>
                           );
@@ -871,14 +1081,14 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                     </div>
 
                     {/* Print Action */}
-                    <div className="pt-2 border-t border-stone-200 dark:border-stone-800">
+                    <div className="pt-2 border-t border-app-hairline">
                       <button
                         type="button"
                         onClick={() => {
                           setDisplayMenuOpen(false);
                           window.print();
                         }}
-                        className="w-full px-3 py-2 rounded-md border border-stone-300/80 dark:border-stone-700 text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800/70 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                        className="w-full px-3 py-2 rounded-md border border-app-hairline text-xs font-medium text-app-ink hover:bg-stone-200/50 dark:hover:bg-stone-800/70 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                       >
                         <Printer className="w-3.5 h-3.5" />
                         <span>Print Chapter</span>
@@ -891,20 +1101,36 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
 
             <button
               type="button"
-              onClick={() =>
-                onUpdatePrefs({ theme: prefs.theme === 'dark' ? 'light' : 'dark' })
-              }
-              className="p-1.5 rounded-md text-stone-600 dark:text-stone-400 hover:text-[#1C1917] dark:hover:text-[#EFECE6] hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition-colors cursor-pointer"
+              onClick={() => {
+                const nextDark = prefs.theme !== 'dark';
+                onUpdatePrefs({
+                  theme: nextDark ? 'dark' : 'light',
+                  pageTheme: nextDark ? 'night' : 'parchment',
+                });
+              }}
+              className="p-1.5 rounded-md text-stone-600 dark:text-stone-400 hover:text-app-ink hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition-colors cursor-pointer"
               aria-label={prefs.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               title={prefs.theme === 'dark' ? 'Light mode (D)' : 'Dark mode (D)'}
             >
               {prefs.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
 
+            {onOpenSearchModal && (
+              <button
+                type="button"
+                onClick={() => onOpenSearchModal('search')}
+                className="p-1.5 rounded-md text-stone-600 dark:text-stone-400 hover:text-app-ink hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition-colors cursor-pointer"
+                aria-label="Search text, sages, glossary and shiurim"
+                title="Search text, sages & glossary (⌘K)"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onOpenShortcuts}
-              className="hidden md:inline-flex p-1.5 rounded-md text-stone-600 dark:text-stone-400 hover:text-[#1C1917] dark:hover:text-[#EFECE6] hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition-colors cursor-pointer"
+              className="hidden md:inline-flex p-1.5 rounded-md text-stone-600 dark:text-stone-400 hover:text-app-ink hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition-colors cursor-pointer"
               aria-label="Keyboard shortcuts"
               title="Keyboard shortcuts (?)"
             >
@@ -916,8 +1142,8 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
               onClick={() => onUpdatePrefs({ focusMode: !prefs.focusMode })}
               className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                 prefs.focusMode
-                  ? 'bg-[#1E3A5F] dark:bg-[#2C4F7C] text-[#FBF9F5]'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-[#1C1917] dark:hover:text-[#EFECE6] hover:bg-stone-200/50 dark:hover:bg-stone-800/60'
+                  ? 'bg-app-accent'
+                  : 'text-stone-600 dark:text-stone-400 hover:text-app-ink hover:bg-stone-200/50 dark:hover:bg-stone-800/60'
               }`}
               aria-label={
                 prefs.focusMode ? 'Exit distraction-free mode' : 'Enter distraction-free mode'
@@ -939,8 +1165,11 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
           className="h-[2px] w-full bg-transparent overflow-hidden"
         >
           <div
-            className="h-full bg-[#1E3A5F]/65 dark:bg-[#7DA5D8]/70 transition-[transform] duration-150 ease-out origin-left"
-            style={{ transform: `scaleX(${scrollProgress / 100})` }}
+            className="h-full transition-[transform] duration-150 ease-out origin-left opacity-75"
+            style={{
+              transform: `scaleX(${scrollProgress / 100})`,
+              backgroundColor: 'var(--app-accent)',
+            }}
           />
         </div>
       </div>
@@ -977,7 +1206,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
       {activeHighlightToast && (
         <div
           role="status"
-          className="no-print fixed bottom-20 md:bottom-5 right-5 z-40 px-3.5 py-2 rounded-md bg-[#1C1917] dark:bg-[#EFECE6] text-[#FBF9F5] dark:text-[#141210] text-xs font-medium shadow-lg"
+          className="no-print fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-5 right-4 sm:right-5 z-40 px-3.5 py-2 rounded-md bg-[#1C1917] dark:bg-[#EFECE6] text-[#FBF9F5] dark:text-[#141210] text-xs font-medium shadow-lg"
         >
           {activeHighlightToast}
         </div>
@@ -987,7 +1216,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
       {mobileSettingsOpen && (
         <div className="no-print sm:hidden fixed inset-0 z-50 flex flex-col justify-end">
           <div
-            className="flex-1 bg-black/45 backdrop-blur-[1px]"
+            className="flex-1 bg-black/50 backdrop-blur-[1px]"
             onClick={() => setMobileSettingsOpen(false)}
             aria-hidden="true"
           />
@@ -995,13 +1224,13 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="Reading display settings"
-            className="max-h-[82vh] overflow-y-auto rounded-t-2xl bg-[#FBF9F5] dark:bg-[#1C1917] border-t border-stone-200 dark:border-stone-800 px-5 pt-3 pb-8 space-y-5 shadow-2xl"
+            className="max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-app-elevated border-t border-app-hairline px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-5 shadow-2xl"
           >
-            <div className="w-10 h-1 rounded-full bg-stone-300 dark:bg-stone-700 mx-auto" />
+            <div className="w-10 h-1.5 rounded-full bg-stone-300 dark:bg-stone-700 mx-auto" />
 
             <div className="flex items-center justify-between">
-              <h2 className="font-editorial text-lg font-semibold text-[#1C1917] dark:text-[#EFECE6]">
-                Reading Display
+              <h2 className="font-editorial text-lg font-semibold text-app-ink">
+                Reading Display &amp; Colors
               </h2>
               <button
                 type="button"
@@ -1013,10 +1242,74 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
               </button>
             </div>
 
+            {/* Page Theme */}
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-stone-500 dark:text-stone-400">Page Theme</p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {PAGE_THEME_OPTIONS.map((t) => {
+                  const active = (prefs.pageTheme || 'parchment') === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() =>
+                        onUpdatePrefs({
+                          pageTheme: t.id,
+                          theme: t.isDark ? 'dark' : 'light',
+                        })
+                      }
+                      className={`min-h-[44px] px-3 py-2 rounded-md border text-left flex items-center gap-2 cursor-pointer ${
+                        active
+                          ? 'border-app-accent bg-app-accent-soft text-app-ink'
+                          : 'border-app-hairline text-stone-600 dark:text-stone-300'
+                      }`}
+                    >
+                      <span
+                        className="w-4 h-4 rounded-full border border-stone-400/60 shrink-0"
+                        style={{ backgroundColor: t.swatchBg }}
+                        aria-hidden="true"
+                      />
+                      <span className="text-xs font-medium truncate">{t.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Accent Color */}
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-stone-500 dark:text-stone-400">Accent Color</p>
+              <div className="grid grid-cols-4 gap-1.5">
+                {ACCENT_COLOR_OPTIONS.map((a) => {
+                  const active = (prefs.accentColor || 'tekhelet') === a.id;
+                  const swatch = prefs.theme === 'dark' ? a.dark.main : a.light.main;
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() => onUpdatePrefs({ accentColor: a.id })}
+                      className={`min-h-[48px] px-2 py-2 rounded-md border flex flex-col items-center justify-center gap-1 cursor-pointer ${
+                        active
+                          ? 'border-app-accent bg-app-accent-soft text-app-ink'
+                          : 'border-app-hairline text-stone-600 dark:text-stone-300'
+                      }`}
+                    >
+                      <span
+                        className="w-4 h-4 rounded-full border border-black/15"
+                        style={{ backgroundColor: swatch }}
+                        aria-hidden="true"
+                      />
+                      <span className="text-[11px] font-medium">{a.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Language Mode */}
             <div className="space-y-2">
               <p className="text-xs font-medium text-stone-500 dark:text-stone-400">Text Language</p>
-              <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-stone-200/70 dark:bg-stone-800">
+              <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-app-surface">
                 {displayModes.map((mode) => (
                   <button
                     key={mode.id}
@@ -1024,7 +1317,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                     onClick={() => onUpdatePrefs({ displayMode: mode.id })}
                     className={`min-h-[40px] rounded-md text-xs font-medium transition-colors cursor-pointer ${
                       prefs.displayMode === mode.id
-                        ? 'bg-[#FBF9F5] dark:bg-[#2A2622] text-[#1C1917] dark:text-[#EFECE6] shadow-xs'
+                        ? 'bg-app-elevated text-app-ink shadow-xs'
                         : 'text-stone-600 dark:text-stone-400'
                     }`}
                   >
@@ -1036,7 +1329,9 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
 
             {/* Hebrew Font Selector */}
             <div className="space-y-2">
-              <p className="text-xs font-medium text-stone-500 dark:text-stone-400">Hebrew Font</p>
+              <p className="text-xs font-medium text-stone-500 dark:text-stone-400">
+                Hebrew Font ({HEBREW_FONT_OPTIONS.length})
+              </p>
               <div className="grid grid-cols-2 gap-1.5">
                 {HEBREW_FONT_OPTIONS.map((font) => {
                   const active = (prefs.hebrewFont || 'frank-ruhl') === font.id;
@@ -1047,8 +1342,8 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                       onClick={() => onUpdatePrefs({ hebrewFont: font.id })}
                       className={`min-h-[44px] px-3 py-2 rounded-md border text-left flex items-center justify-between gap-2 cursor-pointer ${
                         active
-                          ? 'border-[#1E3A5F] dark:border-[#7DA5D8] bg-[#1E3A5F]/10 dark:bg-[#7DA5D8]/15 text-[#1C1917] dark:text-[#EFECE6]'
-                          : 'border-stone-300/80 dark:border-stone-700 text-stone-600 dark:text-stone-300'
+                          ? 'border-app-accent bg-app-accent-soft text-app-ink'
+                          : 'border-app-hairline text-stone-600 dark:text-stone-300'
                       }`}
                     >
                       <span className="text-xs font-medium truncate">{font.label}</span>
@@ -1067,7 +1362,9 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
 
             {/* English Font Selector */}
             <div className="space-y-2">
-              <p className="text-xs font-medium text-stone-500 dark:text-stone-400">English Font</p>
+              <p className="text-xs font-medium text-stone-500 dark:text-stone-400">
+                English Font ({ENGLISH_FONT_OPTIONS.length})
+              </p>
               <div className="grid grid-cols-2 gap-1.5">
                 {ENGLISH_FONT_OPTIONS.map((font) => {
                   const active = (prefs.englishFont || 'source-serif') === font.id;
@@ -1079,8 +1376,8 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                       style={{ fontFamily: font.fontFamily }}
                       className={`min-h-[44px] px-3 py-2 rounded-md border text-left text-xs truncate cursor-pointer ${
                         active
-                          ? 'border-[#1E3A5F] dark:border-[#7DA5D8] bg-[#1E3A5F]/10 dark:bg-[#7DA5D8]/15 text-[#1C1917] dark:text-[#EFECE6] font-semibold'
-                          : 'border-stone-300/80 dark:border-stone-700 text-stone-600 dark:text-stone-300'
+                          ? 'border-app-accent bg-app-accent-soft text-app-ink font-semibold'
+                          : 'border-app-hairline text-stone-600 dark:text-stone-300'
                       }`}
                     >
                       {font.label}
@@ -1093,7 +1390,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
             {/* Line Spacing */}
             <div className="space-y-2">
               <p className="text-xs font-medium text-stone-500 dark:text-stone-400">Line Spacing</p>
-              <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-stone-200/70 dark:bg-stone-800">
+              <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-app-surface">
                 {LINE_SPACING_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}
@@ -1101,7 +1398,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                     onClick={() => onUpdatePrefs({ lineSpacing: opt.id })}
                     className={`min-h-[40px] rounded-md text-xs font-medium transition-colors cursor-pointer ${
                       (prefs.lineSpacing || 'comfortable') === opt.id
-                        ? 'bg-[#FBF9F5] dark:bg-[#2A2622] text-[#1C1917] dark:text-[#EFECE6] shadow-xs'
+                        ? 'bg-app-elevated text-app-ink shadow-xs'
                         : 'text-stone-600 dark:text-stone-400'
                     }`}
                   >
@@ -1113,7 +1410,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
 
             {/* Text Size */}
             <div className="flex items-center justify-between gap-4">
-              <span className="text-sm text-[#1C1917] dark:text-[#EFECE6]">Text Size</span>
+              <span className="text-sm text-app-ink">Text Size</span>
               <div className="inline-flex items-center gap-2">
                 <button
                   type="button"
@@ -1121,7 +1418,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                     onUpdatePrefs({ fontSizeStep: Math.max(-2, prefs.fontSizeStep - 1) })
                   }
                   disabled={prefs.fontSizeStep <= -2}
-                  className="min-h-[44px] min-w-[52px] rounded-md border border-stone-300 dark:border-stone-700 text-sm font-medium text-stone-800 dark:text-stone-200 disabled:opacity-35 cursor-pointer"
+                  className="min-h-[44px] min-w-[52px] rounded-md border border-app-hairline text-sm font-medium text-app-ink disabled:opacity-35 cursor-pointer"
                 >
                   A-
                 </button>
@@ -1131,7 +1428,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                     onUpdatePrefs({ fontSizeStep: Math.min(3, prefs.fontSizeStep + 1) })
                   }
                   disabled={prefs.fontSizeStep >= 3}
-                  className="min-h-[44px] min-w-[52px] rounded-md border border-stone-300 dark:border-stone-700 text-sm font-medium text-stone-800 dark:text-stone-200 disabled:opacity-35 cursor-pointer"
+                  className="min-h-[44px] min-w-[52px] rounded-md border border-app-hairline text-sm font-medium text-app-ink disabled:opacity-35 cursor-pointer"
                 >
                   A+
                 </button>
@@ -1142,31 +1439,11 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
             <div className="space-y-3 pt-1">
               <button
                 type="button"
-                onClick={() =>
-                  onUpdatePrefs({ theme: prefs.theme === 'dark' ? 'light' : 'dark' })
-                }
-                className="w-full min-h-[44px] px-4 rounded-md border border-stone-300/80 dark:border-stone-700 flex items-center justify-between text-sm text-[#1C1917] dark:text-[#EFECE6] cursor-pointer"
-              >
-                <span className="inline-flex items-center gap-2">
-                  {prefs.theme === 'dark' ? (
-                    <Sun className="w-4 h-4 text-stone-500 dark:text-stone-400" />
-                  ) : (
-                    <Moon className="w-4 h-4 text-stone-500 dark:text-stone-400" />
-                  )}
-                  <span>Appearance</span>
-                </span>
-                <span className="text-xs font-medium text-[#1E3A5F] dark:text-[#7DA5D8]">
-                  {prefs.theme === 'dark' ? 'Dark Mode' : 'Light Mode'}
-                </span>
-              </button>
-
-              <button
-                type="button"
                 onClick={() => onUpdatePrefs({ showCommentary: !prefs.showCommentary })}
-                className="w-full min-h-[44px] px-4 rounded-md border border-stone-300/80 dark:border-stone-700 flex items-center justify-between text-sm text-[#1C1917] dark:text-[#EFECE6] cursor-pointer"
+                className="w-full min-h-[44px] px-4 rounded-md border border-app-hairline flex items-center justify-between text-sm text-app-ink cursor-pointer"
               >
                 <span>Show Commentary</span>
-                <span className="text-xs font-medium text-[#1E3A5F] dark:text-[#7DA5D8]">
+                <span className="text-xs font-medium text-app-accent">
                   {prefs.showCommentary ? 'On' : 'Off'}
                 </span>
               </button>
@@ -1177,14 +1454,63 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                   onUpdatePrefs({ focusMode: !prefs.focusMode });
                   setMobileSettingsOpen(false);
                 }}
-                className="w-full min-h-[44px] px-4 rounded-md border border-stone-300/80 dark:border-stone-700 flex items-center justify-between text-sm text-[#1C1917] dark:text-[#EFECE6] cursor-pointer"
+                className="w-full min-h-[44px] px-4 rounded-md border border-app-hairline flex items-center justify-between text-sm text-app-ink cursor-pointer"
               >
                 <span>Distraction-Free Focus Mode</span>
-                <span className="text-xs font-medium text-[#1E3A5F] dark:text-[#7DA5D8]">
+                <span className="text-xs font-medium text-app-accent">
                   {prefs.focusMode ? 'On' : 'Off'}
                 </span>
               </button>
+
+              {onOpenSearchModal && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileSettingsOpen(false);
+                    onOpenSearchModal('search');
+                  }}
+                  className="w-full min-h-[44px] px-4 rounded-md border border-app-hairline flex items-center justify-between text-sm text-app-ink cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Search className="w-4 h-4 text-app-accent" />
+                    <span>Search Text, Glossary &amp; Shiurim</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-stone-400" />
+                </button>
+              )}
             </div>
+
+            {/* Quick Chapter Actions (Share & Download PDF) */}
+            {chapterData && (
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-app-hairline">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const p = buildChapterSharePayload();
+                    setMobileSettingsOpen(false);
+                    if (p) onShare(p);
+                  }}
+                  className="min-h-[44px] px-3 rounded-md border border-app-hairline text-xs font-medium text-app-ink inline-flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform cursor-pointer"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Share Chapter</span>
+                </button>
+                {onDownloadPdf && (
+                  <button
+                    type="button"
+                    disabled={exportingPdf}
+                    onClick={() => {
+                      setMobileSettingsOpen(false);
+                      onDownloadPdf();
+                    }}
+                    className="min-h-[44px] px-3 rounded-md bg-app-accent text-xs font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-45 active:scale-[0.98] transition-transform cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{exportingPdf ? 'Exporting...' : 'Download PDF'}</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1192,8 +1518,10 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
       {/* Main Reading Canvas */}
       <div
         ref={scrollContainerRef}
-        className="flex-1 overflow-y-auto px-4 sm:px-10 pt-8 pb-24 sm:py-12 md:pb-16"
+        className="flex-1 overflow-y-auto px-4 sm:px-10 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:py-12 md:pb-16"
         onScroll={handleContainerScroll}
+        onTouchStart={handleReaderTouchStart}
+        onTouchEnd={handleReaderTouchEnd}
       >
         <article
           className={`mx-auto transition-[max-width] duration-200 ${
@@ -1201,7 +1529,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
           }`}
         >
           {/* Editorial Chapter Heading & Follow-Along Navigator */}
-          <header className="pb-7 sm:pb-8 border-b border-stone-200 dark:border-stone-800">
+          <header className="pb-7 sm:pb-8 border-b border-app-hairline">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
               <div>
                 <p className="text-xs tracking-wide text-stone-500 dark:text-stone-400">
@@ -1229,7 +1557,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                       : `Auto-saved ${formatSavedTime(lastSavedAt)}`}
                   </span>
                 </p>
-                <h1 className="mt-2 font-editorial text-2xl sm:text-4xl font-semibold text-[#1C1917] dark:text-[#EFECE6] tracking-tight text-balance">
+                <h1 className="mt-2 font-editorial text-2xl sm:text-4xl font-semibold text-app-ink tracking-tight text-balance">
                   {tractate?.name ?? currentSlug} · Chapter {currentChapter}
                 </h1>
               </div>
@@ -1237,7 +1565,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
               <div className="text-left sm:text-right">
                 <p
                   dir="rtl"
-                  className="font-hebrew text-2xl sm:text-3xl font-medium text-[#1C1917] dark:text-[#EFECE6]"
+                  className="font-hebrew text-2xl sm:text-3xl font-medium text-app-ink"
                 >
                   {tractate?.heName} פרק {numberToHebrew(currentChapter)}
                 </p>
@@ -1249,13 +1577,16 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
               <div className="no-print mt-6 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-stone-500 dark:text-stone-400">
                   <div className="flex items-center gap-3">
-                    <span className="font-medium text-[#1C1917] dark:text-[#EFECE6] tabular-nums">
+                    <span className="font-medium text-app-ink tabular-nums">
                       {chapterStudiedStats.studied} of {chapterStudiedStats.total} studied
                     </span>
-                    <div className="w-24 sm:w-32 h-1.5 rounded-full bg-stone-200/90 dark:bg-stone-800 overflow-hidden">
+                    <div className="w-24 sm:w-32 h-1.5 rounded-full bg-app-surface overflow-hidden">
                       <div
-                        className="h-full bg-[#1E3A5F] dark:bg-[#7DA5D8] transition-all duration-300"
-                        style={{ width: `${chapterStudiedStats.percent}%` }}
+                        className="h-full transition-all duration-300"
+                        style={{
+                          width: `${chapterStudiedStats.percent}%`,
+                          backgroundColor: 'var(--app-accent)',
+                        }}
                       />
                     </div>
                   </div>
@@ -1263,12 +1594,27 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
+                      onClick={() => {
+                        const p = buildChapterSharePayload();
+                        if (p) onShare(p);
+                      }}
+                      className="inline-flex items-center gap-1 hover:text-app-ink transition-colors cursor-pointer"
+                      title="Share chapter link, text, or quote card"
+                    >
+                      <Share2 className="w-3.5 h-3.5" />
+                      <span>Share Ch.</span>
+                    </button>
+                    <span className="text-stone-300 dark:text-stone-700" aria-hidden="true">
+                      |
+                    </span>
+                    <button
+                      type="button"
                       disabled={!prevChapterRef}
                       onClick={() =>
                         prevChapterRef &&
                         onNavigateChapter(prevChapterRef.slug, prevChapterRef.chapter, 1)
                       }
-                      className="inline-flex items-center gap-1 hover:text-[#1C1917] dark:hover:text-[#EFECE6] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default"
+                      className="inline-flex items-center gap-1 hover:text-app-ink disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
                       <span>
@@ -1287,7 +1633,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                         nextChapterRef &&
                         onNavigateChapter(nextChapterRef.slug, nextChapterRef.chapter, 1)
                       }
-                      className="inline-flex items-center gap-1 hover:text-[#1C1917] dark:hover:text-[#EFECE6] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default"
+                      className="inline-flex items-center gap-1 hover:text-app-ink disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default"
                     >
                       <span>
                         {nextChapterRef?.isDifferentTractate
@@ -1299,13 +1645,14 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                   </div>
                 </div>
 
-                {/* Numbered Mishnah Quick-Jump Strip */}
+                {/* Numbered Mishnah Quick-Jump Strip (Single-row horizontal swipe on mobile, wrapped on desktop) */}
                 <div
                   role="navigation"
                   aria-label="Jump to Mishnah in chapter"
-                  className="flex items-center gap-1.5 flex-wrap pt-1"
+                  data-no-swipe="true"
+                  className="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap pt-1"
                 >
-                  <span className="text-[11px] text-stone-500 dark:text-stone-400 mr-1">
+                  <span className="text-[11px] text-stone-500 dark:text-stone-400 mr-1 shrink-0">
                     Mishnah:
                   </span>
                   {chapterData.mishnayot.map((m) => {
@@ -1321,12 +1668,12 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                         title={`Jump to Mishnah ${m.number} (משנה ${numberToHebrew(m.number)})${
                           isStudied ? ' · Studied' : ''
                         }${hasNote ? ' · Has note' : ''}`}
-                        className={`min-w-[32px] h-8 px-2 rounded-md text-xs tabular-nums font-medium transition-colors inline-flex items-center justify-center gap-1 cursor-pointer ${
+                        className={`min-w-[40px] h-10 sm:min-w-[32px] sm:h-8 px-2.5 sm:px-2 rounded-md text-xs tabular-nums font-medium transition-colors active:scale-95 inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer ${
                           isCurrent
-                            ? 'bg-[#1E3A5F] dark:bg-[#2C4F7C] text-[#FBF9F5]'
+                            ? 'bg-app-accent'
                             : isStudied
-                            ? 'bg-[#1E3A5F]/10 dark:bg-[#7DA5D8]/15 text-[#1E3A5F] dark:text-[#7DA5D8] border border-[#1E3A5F]/25 dark:border-[#7DA5D8]/30 hover:bg-[#1E3A5F]/15'
-                            : 'bg-[#F4F0E8]/80 dark:bg-[#1C1917] text-stone-600 dark:text-stone-300 border border-stone-200/90 dark:border-stone-800 hover:border-stone-400 dark:hover:border-stone-600'
+                            ? 'bg-app-accent-soft text-app-accent border border-app-accent-soft'
+                            : 'bg-app-surface text-app-secondary border border-app-hairline hover:border-stone-400 dark:hover:border-stone-600'
                         }`}
                       >
                         <span>{m.number}</span>
@@ -1385,7 +1732,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
 
           {/* Mishnayot Reading Stream */}
           {!loading && !error && chapterData && (
-            <div className="divide-y divide-stone-200/90 dark:divide-stone-800/90">
+            <div className="divide-y divide-stone-200/80 dark:divide-stone-800/80">
               {chapterData.mishnayot.map((m) => {
                 const mId = `${currentSlug}.${currentChapter}.${m.number}`;
                 const isFav = favoriteIds.has(mId);
@@ -1400,6 +1747,16 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                 const savedNote = mishnahNotes[mId] || '';
                 const noteOpen = !!openNoteEditors[mId];
                 const isKeyboardFocused = focusedMishnahNumber === m.number;
+                const relatedStories = getStoriesForMishnah(
+                  currentSlug,
+                  currentChapter,
+                  m.number
+                );
+                const glossaryTerms = findGlossaryTermsInText(m.he, m.en, 4);
+                const activeGlossaryId = activeGlossaryByMishnah[m.number] ?? null;
+                const activeGlossaryEntry = activeGlossaryId
+                  ? glossaryTerms.find((g) => g.id === activeGlossaryId) ?? null
+                  : null;
 
                 return (
                   <section
@@ -1410,35 +1767,33 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                       fullHighlight
                         ? 'px-4 sm:px-6 -mx-4 sm:-mx-6 rounded-lg bg-amber-100/45 dark:bg-amber-900/15'
                         : isKeyboardFocused
-                        ? 'px-4 sm:px-6 -mx-4 sm:-mx-6 rounded-lg bg-[#1E3A5F]/[0.03] dark:bg-[#7DA5D8]/[0.05]'
+                        ? 'px-4 sm:px-6 -mx-4 sm:-mx-6 rounded-lg bg-app-accent-soft'
                         : ''
                     } ${
-                      isKeyboardFocused
-                        ? 'ring-1 ring-[#1E3A5F]/40 dark:ring-[#7DA5D8]/45'
-                        : ''
+                      isKeyboardFocused ? 'border border-app-accent-soft' : ''
                     }`}
                   >
                     {/* Clear Mishnah Anchor & Action Bar */}
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-5 sm:mb-6">
                       <div className="flex items-center gap-2.5 text-xs text-stone-500 dark:text-stone-400">
-                        <span className="font-semibold text-sm text-[#1E3A5F] dark:text-[#7DA5D8] tabular-nums">
+                        <span className="font-semibold text-sm text-app-accent tabular-nums">
                           Mishnah {m.number}
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span className="font-hebrew text-base text-[#1C1917] dark:text-[#EFECE6]">
+                        <span className="font-hebrew text-base text-app-ink">
                           משנה {numberToHebrew(m.number)}
                         </span>
                       </div>
 
-                      <div className="no-print flex items-center gap-1 sm:gap-1.5">
+                      <div className="no-print flex items-center gap-0.5 sm:gap-1.5">
                         {/* Explicit, Easy-to-Understand Mark Studied Button */}
                         <button
                           type="button"
                           onClick={() => onToggleStudied(mId)}
-                          className={`min-h-[38px] sm:min-h-0 px-2.5 py-1.5 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          className={`min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-1.5 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 transition-colors active:scale-95 whitespace-nowrap shrink-0 cursor-pointer ${
                             isStudied
-                              ? 'border-[#1E3A5F]/35 dark:border-[#7DA5D8]/40 bg-[#1E3A5F]/10 dark:bg-[#7DA5D8]/15 text-[#1E3A5F] dark:text-[#7DA5D8]'
-                              : 'border-stone-300/80 dark:border-stone-700/80 text-stone-600 dark:text-stone-300 hover:border-[#1E3A5F] dark:hover:border-[#7DA5D8] hover:text-[#1C1917] dark:hover:text-[#EFECE6]'
+                              ? 'border-app-accent-soft bg-app-accent-soft text-app-accent'
+                              : 'border-app-hairline text-app-secondary hover:border-app-accent hover:text-app-ink'
                           }`}
                           aria-label={isStudied ? 'Unmark as studied' : 'Mark as studied'}
                           title={isStudied ? 'Studied (S)' : 'Mark as studied (S)'}
@@ -1452,10 +1807,10 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                           onClick={() =>
                             setOpenNoteEditors((prev) => ({ ...prev, [mId]: !prev[mId] }))
                           }
-                          className={`min-h-[38px] min-w-[38px] sm:min-h-0 sm:min-w-0 p-1.5 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
+                          className={`min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-1.5 rounded-md flex items-center justify-center transition-colors active:scale-95 cursor-pointer ${
                             noteOpen || savedNote.trim()
-                              ? 'text-[#1E3A5F] dark:text-[#7DA5D8] bg-[#1E3A5F]/10 dark:bg-[#7DA5D8]/15'
-                              : 'text-stone-400 hover:text-stone-700 dark:hover:text-stone-200'
+                              ? 'text-app-accent bg-app-accent-soft'
+                              : 'text-stone-400 hover:text-app-ink'
                           }`}
                           aria-label={noteOpen ? 'Close study note' : 'Add or edit study note'}
                           title={savedNote.trim() ? 'Edit study note' : 'Add study note (autosaves)'}
@@ -1466,10 +1821,10 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                         <button
                           type="button"
                           onClick={() => handleToggleFullMishnahHighlight(m)}
-                          className={`min-h-[38px] min-w-[38px] sm:min-h-0 sm:min-w-0 p-1.5 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
+                          className={`min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-1.5 rounded-md flex items-center justify-center transition-colors active:scale-95 cursor-pointer ${
                             fullHighlight || mishnahHighlights.length > 0
                               ? 'text-amber-700 dark:text-amber-400 bg-amber-200/50 dark:bg-amber-900/30'
-                              : 'text-stone-400 hover:text-stone-700 dark:hover:text-stone-200'
+                              : 'text-stone-400 hover:text-app-ink'
                           }`}
                           aria-label={
                             fullHighlight ? 'Remove Mishnah highlight' : 'Highlight Mishnah'
@@ -1486,10 +1841,10 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                         <button
                           type="button"
                           onClick={() => onToggleFavorite(m)}
-                          className={`min-h-[38px] min-w-[38px] sm:min-h-0 sm:min-w-0 p-1.5 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
+                          className={`min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-1.5 rounded-md flex items-center justify-center transition-colors active:scale-95 cursor-pointer ${
                             isFav
-                              ? 'text-[#1E3A5F] dark:text-[#7DA5D8]'
-                              : 'text-stone-400 hover:text-stone-700 dark:hover:text-stone-200'
+                              ? 'text-app-accent'
+                              : 'text-stone-400 hover:text-app-ink'
                           }`}
                           aria-label={isFav ? 'Remove bookmark' : 'Bookmark Mishnah'}
                           title={isFav ? 'Bookmarked (B)' : 'Bookmark Mishnah (B)'}
@@ -1502,13 +1857,23 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
 
                         <button
                           type="button"
+                          onClick={() => onShare(buildMishnahSharePayload(m))}
+                          className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-1.5 rounded-md flex items-center justify-center text-stone-400 hover:text-app-ink transition-colors active:scale-95 cursor-pointer"
+                          aria-label="Share Mishnah"
+                          title="Share text, link, or quote card"
+                        >
+                          <Share2 className="w-4 h-4" />
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() => handleCopy(m)}
-                          className="hidden sm:inline-flex p-1.5 rounded-md text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors cursor-pointer"
+                          className="hidden sm:inline-flex p-1.5 rounded-md text-stone-400 hover:text-app-ink transition-colors cursor-pointer"
                           aria-label="Copy Mishnah text"
                           title={copiedId === mId ? 'Copied' : 'Copy text'}
                         >
                           {copiedId === mId ? (
-                            <Check className="w-4 h-4 text-[#1E3A5F] dark:text-[#7DA5D8]" />
+                            <Check className="w-4 h-4 text-app-accent" />
                           ) : (
                             <Copy className="w-4 h-4" />
                           )}
@@ -1524,7 +1889,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                             <p
                               onMouseUp={() => handleTextSelection(m.number, 'en')}
                               onTouchEnd={() => handleTextSelection(m.number, 'en')}
-                              className={`font-reader-en ${enSizeClass} text-[#292524] dark:text-[#E5E0D8] select-text`}
+                              className={`font-reader-en ${enSizeClass} text-app-secondary select-text`}
                             >
                               <HighlightedText
                                 text={m.en}
@@ -1535,12 +1900,12 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                           </div>
                         )}
                         {m.he && (
-                          <div className="order-1 md:order-2 md:border-l md:border-stone-200/80 md:dark:border-stone-800/80 md:pl-10">
+                          <div className="order-1 md:order-2 md:border-l md:border-app-hairline md:pl-10">
                             <p
                               dir="rtl"
                               onMouseUp={() => handleTextSelection(m.number, 'he')}
                               onTouchEnd={() => handleTextSelection(m.number, 'he')}
-                              className={`font-hebrew ${heSizeClass} text-[#1C1917] dark:text-[#F4F1EC] text-right select-text`}
+                              className={`font-hebrew ${heSizeClass} text-app-ink text-right select-text`}
                             >
                               <HighlightedText
                                 text={m.he}
@@ -1559,7 +1924,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                             dir="rtl"
                             onMouseUp={() => handleTextSelection(m.number, 'he')}
                             onTouchEnd={() => handleTextSelection(m.number, 'he')}
-                            className={`font-hebrew ${heSizeClass} text-[#1C1917] dark:text-[#F4F1EC] text-right select-text`}
+                            className={`font-hebrew ${heSizeClass} text-app-ink text-right select-text`}
                           >
                             <HighlightedText
                               text={m.he}
@@ -1574,14 +1939,14 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                           <div
                             className={
                               prefs.displayMode === 'bilingual' && m.he
-                                ? 'mt-5 sm:mt-6 pt-5 sm:pt-6 border-t border-stone-200/60 dark:border-stone-800/60'
+                                ? 'mt-5 sm:mt-6 pt-5 sm:pt-6 border-t border-app-hairline'
                                 : ''
                             }
                           >
                             <p
                               onMouseUp={() => handleTextSelection(m.number, 'en')}
                               onTouchEnd={() => handleTextSelection(m.number, 'en')}
-                              className={`font-reader-en ${enSizeClass} text-[#292524] dark:text-[#E5E0D8] select-text`}
+                              className={`font-reader-en ${enSizeClass} text-app-secondary select-text`}
                             >
                               <HighlightedText
                                 text={m.en}
@@ -1594,11 +1959,94 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                       </div>
                     )}
 
+                    {/* Quiet Inline Key Terms (Glossary Lookup) */}
+                    {glossaryTerms.length > 0 && (
+                      <div className="no-print mt-4 space-y-2">
+                        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-xs text-stone-500 dark:text-stone-400">
+                          <span>Key terms:</span>
+                          {glossaryTerms.map((term, idx) => {
+                            const isOpen = activeGlossaryId === term.id;
+                            return (
+                              <React.Fragment key={term.id}>
+                                {idx > 0 && (
+                                  <span aria-hidden="true" className="text-stone-300 dark:text-stone-700">
+                                    ·
+                                  </span>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setActiveGlossaryByMishnah((prev) => ({
+                                      ...prev,
+                                      [m.number]: prev[m.number] === term.id ? null : term.id,
+                                    }))
+                                  }
+                                  className={`underline decoration-dotted underline-offset-4 transition-colors cursor-pointer ${
+                                    isOpen
+                                      ? 'text-app-accent font-medium decoration-solid'
+                                      : 'text-app-secondary hover:text-app-accent'
+                                  }`}
+                                >
+                                  {term.term}
+                                </button>
+                              </React.Fragment>
+                            );
+                          })}
+                        </div>
+
+                        {activeGlossaryEntry && (
+                          <div className="p-3.5 rounded-md bg-app-surface border border-app-hairline space-y-1.5 text-xs">
+                            <div className="flex items-baseline justify-between gap-2">
+                              <div className="flex items-baseline gap-2">
+                                <span className="font-semibold text-app-ink">
+                                  {activeGlossaryEntry.term}
+                                </span>
+                                <span dir="rtl" className="font-hebrew text-sm text-app-accent">
+                                  {activeGlossaryEntry.hebrew}
+                                </span>
+                                <span className="text-stone-400" aria-hidden="true">·</span>
+                                <span className="text-stone-500 dark:text-stone-400">
+                                  {activeGlossaryEntry.category}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActiveGlossaryByMishnah((prev) => ({
+                                    ...prev,
+                                    [m.number]: null,
+                                  }))
+                                }
+                                className="text-stone-400 hover:text-app-ink cursor-pointer"
+                                aria-label="Close definition"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                            <p className="text-app-secondary leading-relaxed">
+                              {activeGlossaryEntry.definition}
+                            </p>
+                            {onOpenSearchModal && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onOpenSearchModal('glossary', activeGlossaryEntry.term)
+                                }
+                                className="text-[11px] font-medium text-app-accent hover:underline cursor-pointer pt-0.5"
+                              >
+                                Open full Glossary &amp; Shiurim →
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     {/* Inline Autosaved Personal Study Note */}
                     {noteOpen ? (
-                      <div className="no-print mt-5 p-4 rounded-md bg-[#F4F0E8]/80 dark:bg-[#1C1917] border border-stone-200/90 dark:border-stone-800 space-y-2">
+                      <div className="no-print mt-5 p-4 rounded-md bg-app-surface border border-app-hairline space-y-2">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="font-medium text-[#1C1917] dark:text-[#EFECE6]">
+                          <span className="font-medium text-app-ink">
                             Study Note · Mishnah {m.number}
                           </span>
                           <div className="flex items-center gap-3 text-stone-500 dark:text-stone-400">
@@ -1608,7 +2056,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                               onClick={() =>
                                 setOpenNoteEditors((prev) => ({ ...prev, [mId]: false }))
                               }
-                              className="text-stone-500 hover:text-[#1C1917] dark:hover:text-[#EFECE6] cursor-pointer"
+                              className="text-stone-500 hover:text-app-ink cursor-pointer"
                             >
                               Done
                             </button>
@@ -1619,7 +2067,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                           value={savedNote}
                           onChange={(e) => onUpdateMishnahNote(mId, e.target.value)}
                           placeholder="Write your notes, questions, or insights on this Mishnah — saved automatically as you type…"
-                          className="w-full px-3 py-2 text-sm rounded-md bg-[#FBF9F5] dark:bg-[#141210] border border-stone-300/80 dark:border-stone-700 text-[#1C1917] dark:text-[#EFECE6] placeholder:text-stone-400 focus:outline-none focus:border-[#1E3A5F] dark:focus:border-[#7DA5D8] resize-y leading-relaxed"
+                          className="w-full px-3 py-2 text-base sm:text-sm rounded-md bg-app-canvas border border-app-hairline text-app-ink placeholder:text-stone-400 focus:outline-none focus:border-app-accent resize-y leading-relaxed"
                         />
                       </div>
                     ) : savedNote.trim() ? (
@@ -1628,16 +2076,41 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                         onClick={() =>
                           setOpenNoteEditors((prev) => ({ ...prev, [mId]: true }))
                         }
-                        className="no-print mt-5 w-full text-left px-4 py-3 rounded-md bg-[#F4F0E8]/60 dark:bg-[#1C1917]/80 border border-stone-200/80 dark:border-stone-800 hover:border-stone-300 dark:hover:border-stone-700 transition-colors cursor-pointer"
+                        className="no-print mt-5 w-full text-left px-4 py-3 rounded-md bg-app-surface border border-app-hairline hover:border-app-accent-soft transition-colors cursor-pointer"
                       >
-                        <p className="text-[11px] font-medium text-[#1E3A5F] dark:text-[#7DA5D8]">
-                          Your Note
-                        </p>
-                        <p className="mt-1 text-xs text-stone-700 dark:text-stone-300 line-clamp-2 whitespace-pre-line leading-relaxed">
+                        <p className="text-[11px] font-medium text-app-accent">Your Note</p>
+                        <p className="mt-1 text-xs text-app-secondary line-clamp-2 whitespace-pre-line leading-relaxed">
                           {savedNote}
                         </p>
                       </button>
                     ) : null}
+
+                    {/* Contextual Story of This Mishnah (Chabad.org, Aish.com, OU Torah, Torah.org) */}
+                    {relatedStories.length > 0 && (
+                      <div className="no-print mt-5 space-y-2">
+                        {relatedStories.map((story) => (
+                          <button
+                            key={story.id}
+                            type="button"
+                            onClick={() => onOpenStory(story.id)}
+                            className="w-full text-left px-4 py-3 rounded-md bg-app-surface border border-app-hairline hover:border-app-accent-soft transition-colors flex items-center justify-between gap-4 cursor-pointer"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-[11px] font-medium text-app-accent inline-flex items-center gap-1.5">
+                                <ScrollText className="w-3.5 h-3.5 shrink-0" />
+                                <span>Story · {story.sourceName}</span>
+                              </p>
+                              <p className="mt-0.5 text-sm font-editorial font-semibold text-app-ink truncate">
+                                {story.title}
+                              </p>
+                            </div>
+                            <span className="text-xs font-medium text-app-accent whitespace-nowrap shrink-0">
+                              Read Story →
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
 
                     {/* Commentary & Explanation Section */}
                     {hasCommentary && (
@@ -1651,30 +2124,30 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                                 [m.number]: !prev[m.number],
                               }))
                             }
-                            className="no-print min-h-[36px] text-xs font-medium text-[#1E3A5F] dark:text-[#7DA5D8] hover:underline cursor-pointer"
+                            className="no-print min-h-[36px] text-xs font-medium text-app-accent hover:underline cursor-pointer"
                           >
                             {commentaryVisible ? 'Hide Commentary' : 'Show Commentary'}
                           </button>
                         )}
 
                         {commentaryVisible && (
-                          <div className="mt-3 p-5 sm:p-6 rounded-md bg-[#F4F0E8]/80 dark:bg-[#1C1917] border border-stone-200/80 dark:border-stone-800 space-y-4">
-                            <p className="text-xs font-semibold text-[#1E3A5F] dark:text-[#7DA5D8]">
+                          <div className="mt-3 p-5 sm:p-6 rounded-md bg-app-surface border border-app-hairline space-y-4">
+                            <p className="text-xs font-semibold text-app-accent">
                               Explanation &amp; Commentary
                             </p>
                             {m.explanation && (
-                              <div className="font-reader-en text-[15px] leading-[1.8] text-stone-700 dark:text-stone-300 space-y-2 whitespace-pre-line">
+                              <div className="font-reader-en text-[15px] leading-[1.8] text-app-secondary space-y-2 whitespace-pre-line">
                                 {m.explanation}
                               </div>
                             )}
                             {m.bartenuraHe && prefs.displayMode !== 'english' && (
-                              <div className="pt-3 border-t border-stone-200/80 dark:border-stone-800">
+                              <div className="pt-3 border-t border-app-hairline">
                                 <p className="text-xs font-medium text-stone-500 dark:text-stone-400 mb-2">
                                   Rabbi Ovadia of Bartenura · ר״ע מברטנורא
                                 </p>
                                 <p
                                   dir="rtl"
-                                  className="font-hebrew text-base leading-relaxed text-stone-700 dark:text-stone-300 text-right"
+                                  className="font-hebrew text-base leading-relaxed text-app-secondary text-right"
                                 >
                                   {m.bartenuraHe}
                                 </p>
@@ -1692,11 +2165,11 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
 
           {/* Seamless Chapter Completion & Cross-Tractate Continuation Footer */}
           {!loading && !error && chapterData && (
-            <footer className="no-print mt-8 pt-8 border-t border-stone-200 dark:border-stone-800 space-y-6">
+            <footer className="no-print mt-8 pt-8 border-t border-app-hairline space-y-6">
               {chapterStudiedStats.unstudiedIds.length > 0 && (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-lg bg-[#F4F0E8]/70 dark:bg-[#1C1917] border border-stone-200/80 dark:border-stone-800">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-lg bg-app-surface border border-app-hairline">
                   <div className="text-xs text-stone-600 dark:text-stone-400">
-                    <span className="font-medium text-[#1C1917] dark:text-[#EFECE6]">
+                    <span className="font-medium text-app-ink">
                       Finished reading Chapter {currentChapter}?
                     </span>{' '}
                     Mark the remaining {chapterStudiedStats.unstudiedIds.length}{' '}
@@ -1706,7 +2179,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                   <button
                     type="button"
                     onClick={() => onMarkChapterStudied(chapterStudiedStats.unstudiedIds)}
-                    className="min-h-[40px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-[#1E3A5F] dark:bg-[#2C4F7C] text-[#FBF9F5] hover:bg-[#162C49] dark:hover:bg-[#366096] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-app-accent transition-colors active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <CheckCheck className="w-3.5 h-3.5" />
                     <span>Mark Chapter Studied</span>
@@ -1722,10 +2195,10 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                     prevChapterRef &&
                     onNavigateChapter(prevChapterRef.slug, prevChapterRef.chapter, 1)
                   }
-                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-md border border-stone-300 dark:border-stone-700 text-stone-800 dark:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800 disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-default whitespace-nowrap"
+                  className="min-h-[44px] max-w-[44%] inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-md border border-app-hairline text-app-ink hover:bg-stone-200/50 dark:hover:bg-stone-800 disabled:opacity-35 transition-colors active:scale-[0.98] cursor-pointer disabled:cursor-default"
                 >
                   <ChevronLeft className="w-4 h-4 shrink-0" />
-                  <span>
+                  <span className="truncate">
                     {prevChapterRef
                       ? prevChapterRef.isDifferentTractate
                         ? `${prevChapterRef.tractateName} Ch. ${prevChapterRef.chapter}`
@@ -1734,8 +2207,8 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                   </span>
                 </button>
 
-                <span className="text-xs text-stone-500 dark:text-stone-400 tabular-nums truncate">
-                  {tractate?.name} · {currentChapter} / {tractate?.chapters ?? 1}
+                <span className="text-xs text-stone-500 dark:text-stone-400 tabular-nums truncate text-center">
+                  {currentChapter} / {tractate?.chapters ?? 1}
                 </span>
 
                 <button
@@ -1745,9 +2218,9 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                     nextChapterRef &&
                     onNavigateChapter(nextChapterRef.slug, nextChapterRef.chapter, 1)
                   }
-                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-md border border-stone-300 dark:border-stone-700 text-stone-800 dark:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800 disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-default whitespace-nowrap"
+                  className="min-h-[44px] max-w-[44%] inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-md border border-app-hairline text-app-ink hover:bg-stone-200/50 dark:hover:bg-stone-800 disabled:opacity-35 transition-colors active:scale-[0.98] cursor-pointer disabled:cursor-default"
                 >
-                  <span>
+                  <span className="truncate">
                     {nextChapterRef
                       ? nextChapterRef.isDifferentTractate
                         ? `${nextChapterRef.tractateName} Ch. ${nextChapterRef.chapter}`

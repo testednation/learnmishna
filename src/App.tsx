@@ -1,11 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Bookmark, Download, Flame, HardDrive } from 'lucide-react';
-import { FavoritesView } from './components/FavoritesView';
+import { BookOpen, Bookmark, Download, Flame, HardDrive, ScrollText } from 'lucide-react';
+import { FavoritesView, type LibrarySubTab } from './components/FavoritesView';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { MemorialView } from './components/MemorialView';
 import { MishnahReader } from './components/MishnahReader';
 import { OfflineManagerView } from './components/OfflineManagerView';
 import { OfflineIndicator } from './components/PWAInstallButton';
+import {
+  SearchReferenceModal,
+  type SearchReferenceTab,
+} from './components/SearchReferenceModal';
+import { ShareModal } from './components/ShareModal';
+import { StoriesView } from './components/StoriesView';
 import { TocSidebar } from './components/TocSidebar';
 import {
   getAdjacentChapter,
@@ -17,17 +23,22 @@ import { exportMishnayotToPdf } from './services/pdfExport';
 import type {
   AppTab,
   ChapterData,
+  ChazarahRecord,
   DailyGoalState,
   FavoriteItem,
   HighlightItem,
   MemorialStudySet,
   MishnahItem,
   ReaderPreferences,
+  SharePayload,
+  StudyPlan,
 } from './types/mishnah';
 import { HEBREW_LETTER_NAMES, numberToHebrew } from './utils/hebrewUtils';
 import { isEditableTarget } from './utils/keyboard';
 import { getEnglishFontFamily, getHebrewFontFamily } from './utils/readerFonts';
+import { applyReaderAppearance } from './utils/readerThemes';
 import { DEFAULT_DAILY_GOAL, recordMishnahStudyForToday } from './utils/studyGoal';
+import { advanceChazarahRecord } from './utils/studySchedules';
 
 const STORAGE_KEYS = {
   prefs: 'seder-mishnah-prefs-v1',
@@ -37,11 +48,16 @@ const STORAGE_KEYS = {
   studied: 'seder-mishnah-studied-v1',
   notes: 'seder-mishnah-notes-v1',
   dailyGoal: 'seder-mishnah-daily-goal-v1',
+  savedStories: 'seder-mishnah-saved-stories-v1',
+  studyPlans: 'seder-mishnah-plans-v1',
+  chazarah: 'seder-mishnah-chazarah-v1',
   activeTab: 'seder-mishnah-tab-v1',
 };
 
 const DEFAULT_PREFS: ReaderPreferences = {
   theme: 'light',
+  pageTheme: 'parchment',
+  accentColor: 'tekhelet',
   displayMode: 'bilingual',
   bilingualLayout: 'stacked',
   showCommentary: false,
@@ -68,15 +84,28 @@ function readStorage<T>(key: string, fallback: T): T {
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>(() => {
     const saved = readStorage<string>(STORAGE_KEYS.activeTab, 'reader');
-    if (saved === 'reader' || saved === 'memorial' || saved === 'favorites' || saved === 'offline') {
+    if (
+      saved === 'reader' ||
+      saved === 'stories' ||
+      saved === 'memorial' ||
+      saved === 'favorites' ||
+      saved === 'offline'
+    ) {
       return saved;
     }
     return 'reader';
   });
-  const [prefs, setPrefs] = useState<ReaderPreferences>(() => ({
-    ...DEFAULT_PREFS,
-    ...readStorage<Partial<ReaderPreferences>>(STORAGE_KEYS.prefs, {}),
-  }));
+  const [prefs, setPrefs] = useState<ReaderPreferences>(() => {
+    const saved = readStorage<Partial<ReaderPreferences>>(STORAGE_KEYS.prefs, {});
+    const merged: ReaderPreferences = {
+      ...DEFAULT_PREFS,
+      ...saved,
+    };
+    if (!saved.pageTheme) {
+      merged.pageTheme = merged.theme === 'dark' ? 'night' : 'parchment';
+    }
+    return merged;
+  });
 
   const [favorites, setFavorites] = useState<FavoriteItem[]>(() =>
     readStorage<FavoriteItem[]>(STORAGE_KEYS.favorites, [])
@@ -96,6 +125,26 @@ export default function App() {
   const [mishnahNotes, setMishnahNotes] = useState<Record<string, string>>(() =>
     readStorage<Record<string, string>>(STORAGE_KEYS.notes, {})
   );
+  const [savedStoryList, setSavedStoryList] = useState<string[]>(() =>
+    readStorage<string[]>(STORAGE_KEYS.savedStories, [])
+  );
+  const [studyPlans, setStudyPlans] = useState<StudyPlan[]>(() =>
+    readStorage<StudyPlan[]>(STORAGE_KEYS.studyPlans, [])
+  );
+  const [chazarahRecords, setChazarahRecords] = useState<Record<string, ChazarahRecord>>(() =>
+    readStorage<Record<string, ChazarahRecord>>(STORAGE_KEYS.chazarah, {})
+  );
+  const [activeStoryId, setActiveStoryId] = useState<string | null>(null);
+  const [requestedLibrarySubTab, setRequestedLibrarySubTab] = useState<{
+    tab: LibrarySubTab;
+    nonce: number;
+  } | null>(null);
+  const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
+  const [searchModalState, setSearchModalState] = useState<{
+    open: boolean;
+    tab: SearchReferenceTab;
+    query: string;
+  }>({ open: false, tab: 'search', query: '' });
   const [dailyGoal, setDailyGoal] = useState<DailyGoalState>(() => ({
     ...DEFAULT_DAILY_GOAL,
     ...readStorage<Partial<DailyGoalState>>(STORAGE_KEYS.dailyGoal, {}),
@@ -144,12 +193,18 @@ export default function App() {
 
   const favoriteIds = useMemo(() => new Set(favorites.map((f) => f.id)), [favorites]);
   const studiedIds = useMemo(() => new Set(studiedList), [studiedList]);
+  const savedStoryIds = useMemo(() => new Set(savedStoryList), [savedStoryList]);
 
-  // Handle deep-link from Chrome/Firefox Extension (?memorialName=...&hebrewName=...)
+  // Handle deep-links (?memorialName=..., ?slug=...&ch=...&m=..., ?story=...)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const mName = params.get('memorialName');
     const hName = params.get('hebrewName');
+    const slug = params.get('slug');
+    const chParam = params.get('ch');
+    const mParam = params.get('m');
+    const storyParam = params.get('story');
+
     if (mName || hName) {
       setActiveTab('memorial');
       setExternalNameRequest({
@@ -157,22 +212,38 @@ export default function App() {
         hebrewName: hName || '',
         nonce: Date.now(),
       });
-      // Clean URL without reload
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (storyParam) {
+      setActiveStoryId(storyParam);
+      setActiveTab('stories');
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (slug && TRACTATE_BY_SLUG[slug]) {
+      const tractate = TRACTATE_BY_SLUG[slug];
+      const parsedCh = Number(chParam || '1');
+      const safeCh =
+        Number.isFinite(parsedCh) && parsedCh >= 1 && parsedCh <= tractate.chapters
+          ? Math.floor(parsedCh)
+          : 1;
+      const parsedM = Number(mParam || '1');
+      const safeM = Number.isFinite(parsedM) && parsedM >= 1 ? Math.floor(parsedM) : 1;
+      setPrefs((prev) => ({
+        ...prev,
+        lastSlug: slug,
+        lastChapter: safeCh,
+        lastMishnah: safeM,
+      }));
+      setActiveTab('reader');
       window.history.replaceState({}, '', window.location.pathname);
     }
   }, []);
 
-  // Sync dark mode class and reader font CSS variables on <html>
+  // Sync dynamic page theme, accent color, dark class, and reader font CSS variables on <html>
   useEffect(() => {
+    applyReaderAppearance(prefs.pageTheme || 'parchment', prefs.accentColor || 'tekhelet');
     const root = document.documentElement;
-    if (prefs.theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
     root.style.setProperty('--reader-hebrew-font', getHebrewFontFamily(prefs.hebrewFont));
     root.style.setProperty('--reader-english-font', getEnglishFontFamily(prefs.englishFont));
-  }, [prefs.theme, prefs.hebrewFont, prefs.englishFont]);
+  }, [prefs.pageTheme, prefs.accentColor, prefs.hebrewFont, prefs.englishFont]);
 
   const markAutosaved = useCallback(() => {
     if (!hasMountedRef.current) return;
@@ -267,6 +338,33 @@ export default function App() {
       // Ignore
     }
   }, [dailyGoal, markAutosaved]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.savedStories, JSON.stringify(savedStoryList));
+      markAutosaved();
+    } catch {
+      // Ignore
+    }
+  }, [savedStoryList, markAutosaved]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.studyPlans, JSON.stringify(studyPlans));
+      markAutosaved();
+    } catch {
+      // Ignore
+    }
+  }, [studyPlans, markAutosaved]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.chazarah, JSON.stringify(chazarahRecords));
+      markAutosaved();
+    } catch {
+      // Ignore
+    }
+  }, [chazarahRecords, markAutosaved]);
 
   const refreshCacheIndex = useCallback(async () => {
     const keys = await getCachedChapterKeys();
@@ -474,6 +572,47 @@ export default function App() {
     setExternalNameRequest({ englishName, hebrewName, nonce: Date.now() });
   }, []);
 
+  const handleToggleSaveStory = useCallback((storyId: string) => {
+    setSavedStoryList((prev) =>
+      prev.includes(storyId) ? prev.filter((id) => id !== storyId) : [storyId, ...prev]
+    );
+  }, []);
+
+  const handleOpenStoryFromReader = useCallback((storyId: string) => {
+    setActiveStoryId(storyId);
+    setActiveTab('stories');
+  }, []);
+
+  const handleOpenStudyHistory = useCallback(() => {
+    setRequestedLibrarySubTab({ tab: 'history', nonce: Date.now() });
+    setActiveTab('favorites');
+  }, []);
+
+  const handleOpenSearchModal = useCallback(
+    (tab: SearchReferenceTab = 'search', query = '') => {
+      setShortcutsModalOpen(false);
+      setSearchModalState({ open: true, tab, query });
+    },
+    []
+  );
+
+  const handleCreateStudyPlan = useCallback((plan: Omit<StudyPlan, 'id' | 'createdAt'>) => {
+    const id = `plan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setStudyPlans((prev) => [{ ...plan, id, createdAt: Date.now() }, ...prev]);
+  }, []);
+
+  const handleDeleteStudyPlan = useCallback((id: string) => {
+    setStudyPlans((prev) => prev.filter((p) => p.id !== id));
+  }, []);
+
+  const handleMarkChazarahReviewed = useCallback(
+    (mishnahId: string) => {
+      setChazarahRecords((prev) => advanceChazarahRecord(prev, mishnahId));
+      showShortcutToast('Review logged — next Chazarah scheduled');
+    },
+    [showShortcutToast]
+  );
+
   const handleImportBackup = useCallback(
     (data: {
       favorites?: FavoriteItem[];
@@ -482,6 +621,8 @@ export default function App() {
       studiedIds?: string[];
       mishnahNotes?: Record<string, string>;
       dailyGoal?: DailyGoalState;
+      studyPlans?: StudyPlan[];
+      chazarahRecords?: Record<string, ChazarahRecord>;
     }) => {
       if (data.favorites) setFavorites(data.favorites);
       if (data.highlights) setHighlights(data.highlights);
@@ -489,6 +630,8 @@ export default function App() {
       if (data.studiedIds) setStudiedList(data.studiedIds);
       if (data.mishnahNotes) setMishnahNotes(data.mishnahNotes);
       if (data.dailyGoal) setDailyGoal(data.dailyGoal);
+      if (data.studyPlans) setStudyPlans(data.studyPlans);
+      if (data.chazarahRecords) setChazarahRecords(data.chazarahRecords);
     },
     []
   );
@@ -597,6 +740,7 @@ export default function App() {
     icon: React.FC<{ className?: string }>;
   }> = [
     { id: 'reader', label: 'Reader', mobileLabel: 'Reader', icon: BookOpen },
+    { id: 'stories', label: 'Stories', mobileLabel: 'Stories', icon: ScrollText },
     { id: 'memorial', label: 'Memorial', mobileLabel: 'Memorial', icon: Flame },
     { id: 'favorites', label: 'Favorites', mobileLabel: 'Saved', icon: Bookmark },
     { id: 'offline', label: 'Offline', mobileLabel: 'Offline', icon: HardDrive },
@@ -604,6 +748,7 @@ export default function App() {
 
   const canExportPdf =
     (activeTab === 'reader' && !!chapterData) ||
+    (activeTab === 'stories' && !!chapterData) ||
     (activeTab === 'memorial' && (activeMemorialSet?.selections.length ?? 0) > 0) ||
     (activeTab === 'favorites' && favorites.length > 0) ||
     (activeTab === 'offline' && !!chapterData);
@@ -617,18 +762,15 @@ export default function App() {
       const key = e.key;
       const lower = key.toLowerCase();
 
-      // Cmd/Ctrl + K: Quick jump to TOC tractate search
+      // Cmd/Ctrl + K: Open Full-Text, Tanna, Glossary & Shiurim Search Modal
       if ((e.metaKey || e.ctrlKey) && !e.altKey && lower === 'k') {
         e.preventDefault();
         setShortcutsModalOpen(false);
-        setActiveTab('reader');
-        setPrefs((prev) => (prev.focusMode ? { ...prev, focusMode: false } : prev));
-        if (window.innerWidth < 1024) {
-          setMobileTocOpen(true);
-        } else {
-          setSidebarOpen(true);
-        }
-        setTocSearchFocusNonce((n) => n + 1);
+        setSearchModalState((prev) =>
+          prev.open
+            ? { ...prev, open: false }
+            : { open: true, tab: 'search', query: '' }
+        );
         return;
       }
 
@@ -643,6 +785,11 @@ export default function App() {
       }
 
       if (key === 'Escape') {
+        if (searchModalState.open) {
+          e.preventDefault();
+          setSearchModalState((prev) => ({ ...prev, open: false }));
+          return;
+        }
         if (shortcutsModalOpen) {
           e.preventDefault();
           setShortcutsModalOpen(false);
@@ -662,10 +809,10 @@ export default function App() {
         return;
       }
 
-      // Pause other shortcuts while shortcuts reference modal is open
-      if (shortcutsModalOpen) return;
+      // Pause other shortcuts while search, shortcuts, or share modal is open
+      if (searchModalState.open || shortcutsModalOpen || sharePayload) return;
 
-      // Tab switching: 1-4
+      // Tab switching: 1-5
       if (key === '1') {
         e.preventDefault();
         setActiveTab('reader');
@@ -673,15 +820,20 @@ export default function App() {
       }
       if (key === '2') {
         e.preventDefault();
-        setActiveTab('memorial');
+        setActiveTab('stories');
         return;
       }
       if (key === '3') {
         e.preventDefault();
-        setActiveTab('favorites');
+        setActiveTab('memorial');
         return;
       }
       if (key === '4') {
+        e.preventDefault();
+        setActiveTab('favorites');
+        return;
+      }
+      if (key === '5') {
         e.preventDefault();
         setActiveTab('offline');
         return;
@@ -731,9 +883,12 @@ export default function App() {
       // Toggle dark / light theme
       if (lower === 'd') {
         e.preventDefault();
-        const nextTheme = prefs.theme === 'dark' ? 'light' : 'dark';
-        handleUpdatePrefs({ theme: nextTheme });
-        showShortcutToast(nextTheme === 'dark' ? 'Dark Mode' : 'Light Mode');
+        const nextDark = prefs.theme !== 'dark';
+        handleUpdatePrefs({
+          theme: nextDark ? 'dark' : 'light',
+          pageTheme: nextDark ? 'night' : 'parchment',
+        });
+        showShortcutToast(nextDark ? 'Night Theme' : 'Parchment Theme');
         return;
       }
 
@@ -844,7 +999,9 @@ export default function App() {
     prefs.fontSizeStep,
     prefs.lastSlug,
     prefs.lastChapter,
+    searchModalState.open,
     shortcutsModalOpen,
+    sharePayload,
     mobileTocOpen,
     canExportPdf,
     exportingPdf,
@@ -856,20 +1013,24 @@ export default function App() {
   const isFocusHidden = activeTab === 'reader' && prefs.focusMode;
 
   return (
-    <div className="min-h-screen h-screen flex flex-col bg-[#FBF9F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#EFECE6] overflow-hidden">
-      {/* Strict 3-Zone Top Bar (Compact 48px on Mobile, 60px on Desktop, Hidden in Focus Mode) */}
+    <div className="min-h-[100dvh] h-[100dvh] flex flex-col bg-app-canvas text-app-ink overflow-hidden">
+      {/* Strict 3-Zone Top Bar (Hidden on mobile Reader so only 1 sticky header + bottom nav remain within 15% cap) */}
       {!isFocusHidden && (
-        <header className="no-print shrink-0 flex items-center justify-between gap-4 md:gap-8 px-4 sm:px-8 h-12 md:h-15 bg-[#FBF9F5] dark:bg-[#141210] border-b border-stone-200/90 dark:border-stone-800/90">
+        <header
+          className={`no-print shrink-0 items-center justify-between gap-4 md:gap-8 px-4 sm:px-8 pt-[env(safe-area-inset-top)] md:pt-0 min-h-12 md:h-15 bg-app-canvas border-b border-app-hairline ${
+            activeTab === 'reader' ? 'hidden md:flex' : 'flex'
+          }`}
+        >
           {/* Zone 1: Single text element wordmark */}
           <button
             type="button"
             onClick={() => setActiveTab('reader')}
-            className="font-editorial text-lg md:text-xl font-semibold tracking-tight text-[#1C1917] dark:text-[#EFECE6] whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] md:min-h-0 inline-flex items-center font-editorial text-lg md:text-xl font-semibold tracking-tight text-app-ink whitespace-nowrap shrink-0 cursor-pointer"
           >
             Seder Mishnah
           </button>
 
-          {/* Zone 2: Desktop 4 clean single-line text navigation links */}
+          {/* Zone 2: Desktop 5 clean single-line text navigation links */}
           <nav
             aria-label="Primary navigation"
             className="hidden md:flex items-center gap-7 text-sm font-medium"
@@ -884,8 +1045,8 @@ export default function App() {
                   title={`${item.label} (${idx + 1})`}
                   className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
                     isActive
-                      ? 'border-[#1E3A5F] dark:border-[#7DA5D8] text-[#1C1917] dark:text-[#EFECE6]'
-                      : 'border-transparent text-stone-500 dark:text-stone-400 hover:text-[#1C1917] dark:hover:text-[#EFECE6]'
+                      ? 'border-app-accent text-app-ink'
+                      : 'border-transparent text-stone-500 dark:text-stone-400 hover:text-app-ink'
                   }`}
                 >
                   {item.label}
@@ -901,7 +1062,7 @@ export default function App() {
               disabled={!canExportPdf || exportingPdf}
               onClick={handleHeaderDownloadPdf}
               title="Download PDF (P)"
-              className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-medium rounded-md bg-[#1E3A5F] dark:bg-[#2C4F7C] text-[#FBF9F5] hover:bg-[#162C49] dark:hover:bg-[#366096] disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-default"
+              className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-medium rounded-md bg-app-accent disabled:opacity-40 transition-colors active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-default"
             >
               <Download className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">
@@ -927,6 +1088,7 @@ export default function App() {
                   studiedIds={studiedIds}
                   focusSearchNonce={tocSearchFocusNonce}
                   onSelectChapter={handleSelectChapter}
+                  onOpenSearchModal={() => handleOpenSearchModal('search')}
                 />
               </div>
             )}
@@ -942,6 +1104,7 @@ export default function App() {
                     studiedIds={studiedIds}
                     focusSearchNonce={tocSearchFocusNonce}
                     onSelectChapter={handleSelectChapter}
+                    onOpenSearchModal={() => handleOpenSearchModal('search')}
                     onCloseMobile={() => setMobileTocOpen(false)}
                   />
                 </div>
@@ -968,7 +1131,7 @@ export default function App() {
               dailyGoal={dailyGoal}
               saveState={saveState}
               lastSavedAt={lastSavedAt}
-              shortcutsModalOpen={shortcutsModalOpen}
+              shortcutsModalOpen={shortcutsModalOpen || searchModalState.open}
               onUpdatePrefs={handleUpdatePrefs}
               onUpdateDailyGoalTarget={handleUpdateDailyGoalTarget}
               onToggleSidebar={() => {
@@ -986,12 +1149,28 @@ export default function App() {
               onUpdateMishnahNote={handleUpdateMishnahNote}
               onAddHighlight={handleAddHighlight}
               onRemoveHighlight={handleRemoveHighlight}
+              onShare={setSharePayload}
+              onOpenStory={handleOpenStoryFromReader}
               onRetry={() => fetchActiveChapter(prefs.lastSlug, prefs.lastChapter)}
               onOpenOfflineTab={() => setActiveTab('offline')}
               onOpenShortcuts={() => setShortcutsModalOpen(true)}
               onShortcutFeedback={showShortcutToast}
+              onOpenStudyHistory={handleOpenStudyHistory}
+              onOpenSearchModal={handleOpenSearchModal}
+              exportingPdf={exportingPdf}
+              onDownloadPdf={handleHeaderDownloadPdf}
             />
           </>
+        )}
+
+        {activeTab === 'stories' && (
+          <StoriesView
+            savedStoryIds={savedStoryIds}
+            highlightedStoryId={activeStoryId}
+            onToggleSaveStory={handleToggleSaveStory}
+            onOpenMishnahInReader={handleSelectChapter}
+            onShare={setSharePayload}
+          />
         )}
 
         {activeTab === 'memorial' && (
@@ -1005,6 +1184,7 @@ export default function App() {
             onToggleFavoriteItem={handleToggleFavoriteItem}
             onOpenInReader={handleSelectChapter}
             onRecordStudiedForGoal={handleRecordStudiedForGoal}
+            onShare={setSharePayload}
           />
         )}
 
@@ -1015,17 +1195,24 @@ export default function App() {
             memorialSets={memorialSets}
             studiedIds={studiedIds}
             dailyGoal={dailyGoal}
+            studyPlans={studyPlans}
+            chazarahRecords={chazarahRecords}
+            requestedSubTab={requestedLibrarySubTab}
             onUpdateDailyGoalTarget={handleUpdateDailyGoalTarget}
             onRemoveFavorite={handleRemoveFavorite}
             onUpdateFavoriteNote={handleUpdateFavoriteNote}
             onRemoveHighlight={handleRemoveHighlight}
             onUpdateHighlightNote={handleUpdateHighlightNote}
             onOpenInReader={handleSelectChapter}
+            onGoToReader={() => setActiveTab('reader')}
             onOpenMemorialSet={(set) => {
               setActiveMemorialSet(set);
               setActiveTab('memorial');
             }}
             onDeleteMemorialSet={handleDeleteMemorialSet}
+            onCreateStudyPlan={handleCreateStudyPlan}
+            onDeleteStudyPlan={handleDeleteStudyPlan}
+            onMarkChazarahReviewed={handleMarkChazarahReviewed}
           />
         )}
 
@@ -1040,6 +1227,8 @@ export default function App() {
             studiedIds={studiedIds}
             mishnahNotes={mishnahNotes}
             dailyGoal={dailyGoal}
+            studyPlans={studyPlans}
+            chazarahRecords={chazarahRecords}
             onToggleFavoriteItem={handleToggleFavoriteItem}
             onOpenNameInMemorial={handleOpenNameInMemorial}
             onImportBackup={handleImportBackup}
@@ -1051,9 +1240,9 @@ export default function App() {
       {!isFocusHidden && (
         <nav
           aria-label="Mobile bottom navigation"
-          className="no-print md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FBF9F5]/95 dark:bg-[#141210]/95 backdrop-blur-md border-t border-stone-200 dark:border-stone-800 pb-[env(safe-area-inset-bottom)]"
+          className="no-print md:hidden fixed bottom-0 left-0 right-0 z-40 bg-app-canvas/95 backdrop-blur-md border-t border-app-hairline pb-[env(safe-area-inset-bottom)]"
         >
-          <div className="grid grid-cols-4 h-14">
+          <div className="grid grid-cols-5 h-14">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -1062,12 +1251,20 @@ export default function App() {
                   key={`mobile-${item.id}`}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`relative min-h-[44px] flex flex-col items-center justify-center gap-1 transition-all active:scale-95 cursor-pointer ${
                     isActive
-                      ? 'text-[#1E3A5F] dark:text-[#7DA5D8] font-semibold'
+                      ? 'text-app-accent font-semibold'
                       : 'text-stone-500 dark:text-stone-400'
                   }`}
                 >
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-0.5 rounded-full"
+                      style={{ backgroundColor: 'var(--app-accent)' }}
+                    />
+                  )}
                   <Icon className="w-5 h-5" />
                   <span className="text-[11px] leading-none">{item.mobileLabel}</span>
                 </button>
@@ -1077,16 +1274,30 @@ export default function App() {
         </nav>
       )}
 
+      <SearchReferenceModal
+        open={searchModalState.open}
+        initialTab={searchModalState.tab}
+        initialQuery={searchModalState.query}
+        onClose={() => setSearchModalState((prev) => ({ ...prev, open: false }))}
+        onOpenMishnah={handleSelectChapter}
+      />
+
       <KeyboardShortcutsModal
         open={shortcutsModalOpen}
         onClose={() => setShortcutsModalOpen(false)}
+      />
+
+      <ShareModal
+        payload={sharePayload}
+        prefs={prefs}
+        onClose={() => setSharePayload(null)}
       />
 
       {shortcutToast && (
         <div
           role="status"
           aria-live="polite"
-          className="no-print fixed bottom-20 md:bottom-5 right-5 z-40 px-3.5 py-2 rounded-md bg-[#1C1917] dark:bg-[#EFECE6] text-[#FBF9F5] dark:text-[#141210] text-xs font-medium shadow-lg pointer-events-none"
+          className="no-print fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-5 right-4 sm:right-5 z-40 px-3.5 py-2 rounded-md bg-[#1C1917] dark:bg-[#EFECE6] text-[#FBF9F5] dark:text-[#141210] text-xs font-medium shadow-lg pointer-events-none"
         >
           {shortcutToast}
         </div>

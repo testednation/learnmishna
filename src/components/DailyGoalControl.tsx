@@ -1,16 +1,18 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Flame, X } from 'lucide-react';
+import { BarChart3, Check, Flame, X } from 'lucide-react';
 import type { DailyGoalState } from '../types/mishnah';
 import { computeStreakMetrics, GOAL_PRESETS } from '../utils/studyGoal';
 
 interface DailyGoalControlProps {
   dailyGoal: DailyGoalState;
   onUpdateTarget: (targetPerDay: number) => void;
+  onOpenStudyHistory?: () => void;
 }
 
 export const DailyGoalControl: React.FC<DailyGoalControlProps> = ({
   dailyGoal,
   onUpdateTarget,
+  onOpenStudyHistory,
 }) => {
   const [open, setOpen] = useState(false);
   const [customValue, setCustomValue] = useState(String(dailyGoal.targetPerDay));
@@ -41,10 +43,10 @@ export const DailyGoalControl: React.FC<DailyGoalControlProps> = ({
         }}
         aria-expanded={open}
         title={`Daily Study Goal: ${metrics.todayCount} of ${metrics.target} today · ${metrics.currentStreak}-day streak`}
-        className={`min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+        className={`min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums active:scale-[0.98] ${
           metrics.todayMet
-            ? 'border-[#1E3A5F] dark:border-[#7DA5D8] bg-[#1E3A5F]/10 dark:bg-[#7DA5D8]/15 text-[#1E3A5F] dark:text-[#7DA5D8]'
-            : 'border-stone-300/80 dark:border-stone-700/80 text-stone-700 dark:text-stone-300 hover:text-[#1C1917] dark:hover:text-[#EFECE6]'
+            ? 'border-app-accent bg-app-accent-soft text-app-accent'
+            : 'border-app-hairline text-app-secondary hover:text-app-ink'
         }`}
       >
         <Flame className="w-3.5 h-3.5 shrink-0" />
@@ -60,11 +62,11 @@ export const DailyGoalControl: React.FC<DailyGoalControlProps> = ({
         </span>
       </button>
 
-      {/* Popover (Desktop) / Sheet Modal (Mobile) */}
+      {/* Popover (Desktop) / Slide-Up Bottom Sheet (Mobile) */}
       {open && (
         <>
           <div
-            className="fixed inset-0 z-40 bg-black/30 sm:bg-transparent"
+            className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[1px] sm:bg-transparent sm:backdrop-blur-none"
             onClick={() => setOpen(false)}
             aria-hidden="true"
           />
@@ -72,11 +74,14 @@ export const DailyGoalControl: React.FC<DailyGoalControlProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="Daily Study Goal"
-            className="fixed inset-x-3 bottom-16 sm:inset-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 z-50 sm:w-80 rounded-lg bg-[#FBF9F5] dark:bg-[#1C1917] border border-stone-200 dark:border-stone-800 shadow-2xl p-5 space-y-5"
+            className="fixed inset-x-0 bottom-0 sm:inset-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 z-50 sm:w-80 rounded-t-3xl sm:rounded-lg bg-app-elevated border-t sm:border border-app-hairline shadow-2xl px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-5 space-y-5 max-h-[85dvh] overflow-y-auto"
           >
+            {/* Mobile Drag Handle */}
+            <div className="sm:hidden w-10 h-1.5 rounded-full bg-stone-300 dark:bg-stone-700 mx-auto" />
+
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="font-editorial text-lg font-semibold text-[#1C1917] dark:text-[#EFECE6]">
+                <h3 className="font-editorial text-lg font-semibold text-app-ink">
                   Daily Study Goal
                 </h3>
                 <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
@@ -90,17 +95,17 @@ export const DailyGoalControl: React.FC<DailyGoalControlProps> = ({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="p-1 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
+                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 -mr-2 -mt-2 sm:m-0 flex items-center justify-center p-1 text-stone-400 hover:text-app-ink cursor-pointer"
                 aria-label="Close daily study goal"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5 sm:w-4 sm:h-4" />
               </button>
             </div>
 
             {/* Today's Progress + Streak Counters */}
             <div className="space-y-2.5">
               <div className="flex items-baseline justify-between text-xs tabular-nums">
-                <span className="font-medium text-[#1C1917] dark:text-[#EFECE6]">
+                <span className="font-medium text-app-ink">
                   Today: {metrics.todayCount} / {metrics.target}
                 </span>
                 <span className="text-stone-500 dark:text-stone-400">
@@ -109,10 +114,10 @@ export const DailyGoalControl: React.FC<DailyGoalControlProps> = ({
                   Best {metrics.longestStreak}d
                 </span>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-stone-200 dark:bg-stone-800 overflow-hidden">
+              <div className="h-2 sm:h-1.5 w-full rounded-full bg-app-surface overflow-hidden">
                 <div
-                  className="h-full bg-[#1E3A5F] dark:bg-[#7DA5D8] transition-all duration-300"
-                  style={{ width: `${pct}%` }}
+                  className="h-full transition-all duration-300"
+                  style={{ width: `${pct}%`, backgroundColor: 'var(--app-accent)' }}
                 />
               </div>
             </div>
@@ -126,14 +131,14 @@ export const DailyGoalControl: React.FC<DailyGoalControlProps> = ({
                   title={`${day.dayShort} (${day.dateKey}): ${day.count} / ${metrics.target}`}
                 >
                   <div
-                    className={`w-8 h-8 rounded-md border flex items-center justify-center text-xs tabular-nums ${
+                    className={`w-9 h-9 sm:w-8 sm:h-8 rounded-md border flex items-center justify-center text-xs tabular-nums ${
                       day.met
-                        ? 'bg-[#1E3A5F] dark:bg-[#2C4F7C] border-[#1E3A5F] dark:border-[#2C4F7C] text-[#FBF9F5]'
+                        ? 'bg-app-accent border-app-accent'
                         : day.isToday
-                        ? 'border-[#1E3A5F] dark:border-[#7DA5D8] text-[#1C1917] dark:text-[#EFECE6] bg-[#F4F0E8] dark:bg-[#26221E]'
+                        ? 'border-app-accent text-app-ink bg-app-surface'
                         : day.count > 0
-                        ? 'border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 bg-stone-200/50 dark:bg-stone-800/70'
-                        : 'border-stone-200 dark:border-stone-800 text-stone-400 dark:text-stone-600'
+                        ? 'border-app-hairline text-app-secondary bg-app-surface'
+                        : 'border-app-hairline text-stone-400 dark:text-stone-600'
                     }`}
                   >
                     {day.met ? <Check className="w-3.5 h-3.5" /> : day.count}
@@ -141,7 +146,7 @@ export const DailyGoalControl: React.FC<DailyGoalControlProps> = ({
                   <span
                     className={`text-[10px] ${
                       day.isToday
-                        ? 'font-semibold text-[#1C1917] dark:text-[#EFECE6]'
+                        ? 'font-semibold text-app-ink'
                         : 'text-stone-500 dark:text-stone-400'
                     }`}
                   >
@@ -152,7 +157,7 @@ export const DailyGoalControl: React.FC<DailyGoalControlProps> = ({
             </div>
 
             {/* Goal Pace Selector */}
-            <div className="pt-3 border-t border-stone-200 dark:border-stone-800 space-y-2.5">
+            <div className="pt-3 border-t border-app-hairline space-y-2.5">
               <p className="text-xs font-medium text-stone-600 dark:text-stone-400">
                 Mishnayot per day
               </p>
@@ -165,10 +170,10 @@ export const DailyGoalControl: React.FC<DailyGoalControlProps> = ({
                       type="button"
                       onClick={() => handleSelectPreset(preset.value)}
                       title={preset.note}
-                      className={`min-h-[38px] rounded-md border text-xs font-medium tabular-nums transition-colors cursor-pointer ${
+                      className={`min-h-[44px] sm:min-h-[38px] rounded-md border text-xs font-medium tabular-nums transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#1E3A5F] dark:bg-[#2C4F7C] border-[#1E3A5F] dark:border-[#2C4F7C] text-[#FBF9F5]'
-                          : 'border-stone-300/80 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800'
+                          ? 'bg-app-accent border-app-accent'
+                          : 'border-app-hairline text-app-secondary hover:bg-stone-200/50 dark:hover:bg-stone-800'
                       }`}
                     >
                       {preset.label}
@@ -184,20 +189,37 @@ export const DailyGoalControl: React.FC<DailyGoalControlProps> = ({
                 <input
                   id="custom-daily-goal"
                   type="number"
+                  inputMode="numeric"
                   min={1}
                   max={50}
                   value={customValue}
                   onChange={(e) => setCustomValue(e.target.value)}
-                  className="w-20 px-2.5 py-1.5 text-xs tabular-nums rounded-md bg-[#F4F0E8]/70 dark:bg-[#141210] border border-stone-300 dark:border-stone-700 text-[#1C1917] dark:text-[#EFECE6] focus:outline-none focus:border-[#1E3A5F] dark:focus:border-[#7DA5D8]"
+                  className="w-24 sm:w-20 min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1.5 text-base sm:text-xs tabular-nums rounded-md bg-app-surface border border-app-hairline text-app-ink focus:outline-none focus:border-app-accent"
                 />
                 <button
                   type="submit"
-                  className="px-3 py-1.5 text-xs font-medium rounded-md border border-stone-300 dark:border-stone-700 text-stone-800 dark:text-stone-200 hover:bg-stone-200/60 dark:hover:bg-stone-800 cursor-pointer"
+                  className="min-h-[44px] sm:min-h-0 px-4 sm:px-3 py-2 sm:py-1.5 text-xs font-medium rounded-md border border-app-hairline text-app-ink hover:bg-stone-200/60 dark:hover:bg-stone-800 cursor-pointer"
                 >
                   Set
                 </button>
               </form>
             </div>
+
+            {onOpenStudyHistory && (
+              <div className="pt-2 border-t border-app-hairline">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onOpenStudyHistory();
+                  }}
+                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 rounded-md border border-app-hairline text-xs font-medium text-app-ink hover:bg-stone-200/50 dark:hover:bg-stone-800/70 inline-flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer"
+                >
+                  <BarChart3 className="w-3.5 h-3.5 text-app-accent" />
+                  <span>View 30-Day Study History</span>
+                </button>
+              </div>
+            )}
 
             <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
               Mark any Mishnah as studied (✓) in the Reader or Memorial sheet to update your

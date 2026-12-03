@@ -445,3 +445,78 @@ export async function getOfflineMishnayotByLetter(): Promise<
 
   return byLetter;
 }
+
+/**
+ * Returns every locally available (bundled + IndexedDB cached) ChapterData sorted in canonical Six Orders order.
+ */
+export async function getAllOfflineChapters(): Promise<ChapterData[]> {
+  const chapterMap = new Map<string, ChapterData>();
+  for (const [k, v] of Object.entries(BUNDLED_CHAPTERS)) {
+    chapterMap.set(k, v);
+  }
+
+  try {
+    const db = await openDB();
+    const allStored = await new Promise<ChapterData[]>((resolve, reject) => {
+      const tx = db.transaction(STORE_CHAPTERS, 'readonly');
+      const req = tx.objectStore(STORE_CHAPTERS).getAll();
+      req.onsuccess = () => resolve(req.result as ChapterData[]);
+      req.onerror = () => reject(req.error);
+    });
+    for (const ch of allStored) {
+      chapterMap.set(ch.key, ch);
+    }
+  } catch {
+    // Use bundled chapters only
+  }
+
+  const slugOrder = new Map<string, number>(
+    ALL_TRACTATES.map((t, idx) => [t.sefariaSlug, idx])
+  );
+
+  return Array.from(chapterMap.values()).sort((a, b) => {
+    const sa = slugOrder.get(a.sefariaSlug) ?? 999;
+    const sb = slugOrder.get(b.sefariaSlug) ?? 999;
+    if (sa !== sb) return sa - sb;
+    return a.chapter - b.chapter;
+  });
+}
+
+export interface OfflineMishnahLookup {
+  mishnahId: string;
+  sefariaSlug: string;
+  tractateName: string;
+  tractateHeName: string;
+  chapter: number;
+  mishnah: MishnahItem;
+}
+
+/**
+ * Looks up a single Mishnah from IndexedDB cache or bundled seed by canonical ID (e.g. "Mishnah_Berakhot.1.1").
+ */
+export async function getOfflineMishnahById(
+  mishnahId: string
+): Promise<OfflineMishnahLookup | null> {
+  const parts = mishnahId.split('.');
+  if (parts.length !== 3) return null;
+  const [slug, chStr, mStr] = parts;
+  const chapter = Number(chStr);
+  const mNum = Number(mStr);
+  if (!Number.isFinite(chapter) || !Number.isFinite(mNum)) return null;
+
+  const chData = await getChapterFromCache(`${slug}.${chapter}`);
+  if (!chData) return null;
+  const mishnah = chData.mishnayot.find((m) => m.number === mNum);
+  if (!mishnah) return null;
+  const tractate = TRACTATE_BY_SLUG[slug];
+
+  return {
+    mishnahId,
+    sefariaSlug: slug,
+    tractateName: tractate?.name ?? slug.replace(/^Mishnah_/, '').replace(/_/g, ' '),
+    tractateHeName: tractate?.heName ?? '',
+    chapter,
+    mishnah,
+  };
+}
+

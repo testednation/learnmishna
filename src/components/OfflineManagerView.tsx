@@ -25,11 +25,13 @@ import {
   TOTAL_TRACTATES,
 } from '../services/offlineStore';
 import type {
+  ChazarahRecord,
   DailyGoalState,
   FavoriteItem,
   HighlightItem,
   MemorialStudySet,
   OrderInfo,
+  StudyPlan,
 } from '../types/mishnah';
 import { ExtensionFlyoutPreview } from './ExtensionFlyoutPreview';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -44,6 +46,8 @@ interface OfflineManagerViewProps {
   studiedIds: Set<string>;
   mishnahNotes: Record<string, string>;
   dailyGoal: DailyGoalState;
+  studyPlans: StudyPlan[];
+  chazarahRecords: Record<string, ChazarahRecord>;
   onToggleFavoriteItem: (item: Omit<FavoriteItem, 'savedAt'>) => void;
   onOpenNameInMemorial: (englishName: string, hebrewName: string) => void;
   onImportBackup: (data: {
@@ -53,6 +57,8 @@ interface OfflineManagerViewProps {
     studiedIds?: string[];
     mishnahNotes?: Record<string, string>;
     dailyGoal?: DailyGoalState;
+    studyPlans?: StudyPlan[];
+    chazarahRecords?: Record<string, ChazarahRecord>;
   }) => void;
 }
 
@@ -66,6 +72,8 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
   studiedIds,
   mishnahNotes,
   dailyGoal,
+  studyPlans,
+  chazarahRecords,
   onToggleFavoriteItem,
   onOpenNameInMemorial,
   onImportBackup,
@@ -195,7 +203,7 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
 
   const handleExportBackup = () => {
     const payload = {
-      version: 4,
+      version: 5,
       exportedAt: new Date().toISOString(),
       favorites,
       highlights,
@@ -203,6 +211,8 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
       studiedIds: Array.from(studiedIds),
       mishnahNotes,
       dailyGoal,
+      studyPlans,
+      chazarahRecords,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: 'application/json',
@@ -234,6 +244,11 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
           parsed.dailyGoal && typeof parsed.dailyGoal.targetPerDay === 'number'
             ? parsed.dailyGoal
             : undefined,
+        studyPlans: Array.isArray(parsed.studyPlans) ? parsed.studyPlans : undefined,
+        chazarahRecords:
+          parsed.chazarahRecords && typeof parsed.chazarahRecords === 'object'
+            ? parsed.chazarahRecords
+            : undefined,
       });
       setStatusMessage('Study backup restored successfully.');
     } catch {
@@ -248,15 +263,15 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
   const overallPercent = Math.round((cachedChapters.size / Math.max(1, TOTAL_CHAPTERS)) * 100);
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 sm:px-10 pt-8 pb-24 sm:py-10 md:pb-12 bg-[#FBF9F5] dark:bg-[#141210]">
+    <div className="flex-1 overflow-y-auto px-4 sm:px-10 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:py-10 md:pb-12 bg-app-canvas text-app-ink">
       <div className="max-w-4xl mx-auto space-y-10">
         {/* Header */}
-        <header className="pb-6 border-b border-stone-200 dark:border-stone-800 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <header className="pb-6 border-b border-app-hairline flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <p className="text-xs tracking-wide text-stone-500 dark:text-stone-400">
               PWA Offline App · Browser Extension · Local Storage
             </p>
-            <h1 className="mt-2 font-editorial text-2xl sm:text-3xl font-semibold text-[#1C1917] dark:text-[#EFECE6]">
+            <h1 className="mt-2 font-editorial text-2xl sm:text-3xl font-semibold text-app-ink">
               Offline Library &amp; Browser Extension
             </h1>
           </div>
@@ -264,7 +279,7 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
           <div className="inline-flex items-center gap-2 text-xs text-stone-600 dark:text-stone-400">
             {isOnline ? (
               <>
-                <Wifi className="w-3.5 h-3.5 text-[#1E3A5F] dark:text-[#7DA5D8]" />
+                <Wifi className="w-3.5 h-3.5 text-app-accent" />
                 <span>Online · Ready to sync</span>
               </>
             ) : (
@@ -277,17 +292,17 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
         </header>
 
         {/* Section 1: Chrome & Firefox Extension with Live Flyout */}
-        <section className="p-5 sm:p-7 rounded-lg border border-stone-200 dark:border-stone-800 bg-[#F4F0E8]/60 dark:bg-[#1C1917] space-y-6">
+        <section className="p-5 sm:p-7 rounded-lg border border-app-hairline bg-app-surface space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div className="space-y-2 max-w-xl">
-              <div className="flex items-center gap-2 text-xs font-medium text-[#1E3A5F] dark:text-[#7DA5D8]">
+              <div className="flex items-center gap-2 text-xs font-medium text-app-accent">
                 <Puzzle className="w-4 h-4" />
                 <span>Manifest V3 Extension · Works Offline on Any Webpage</span>
               </div>
-              <h2 className="font-editorial text-xl sm:text-2xl font-semibold text-[#1C1917] dark:text-[#EFECE6]">
+              <h2 className="font-editorial text-xl sm:text-2xl font-semibold text-app-ink">
                 Chrome &amp; Firefox Name Flyout Extension
               </h2>
-              <p className="text-sm text-stone-600 dark:text-stone-400 leading-relaxed">
+              <p className="text-sm text-app-secondary leading-relaxed">
                 Whenever you highlight a Hebrew or English Jewish name while browsing
                 obituaries, articles, or emails, Seder Mishnah automatically offers a clean
                 side flyout with vocalized Mishnayot, English translation, Neshamah closing
@@ -300,7 +315,7 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
                 type="button"
                 disabled={downloadingExt !== null}
                 onClick={() => handleDownloadExtension('chrome')}
-                className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium rounded-md bg-[#1E3A5F] dark:bg-[#2C4F7C] text-[#FBF9F5] hover:bg-[#162C49] dark:hover:bg-[#366096] transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium rounded-md bg-app-accent transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>
@@ -345,9 +360,9 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
                     key={b}
                     type="button"
                     onClick={() => setExtGuide(b)}
-                    className={`px-2.5 py-1 text-xs font-medium rounded cursor-pointer ${
+                    className={`min-h-[40px] sm:min-h-0 px-3 sm:px-2.5 py-1 text-xs font-medium rounded cursor-pointer ${
                       extGuide === b
-                        ? 'bg-[#FBF9F5] dark:bg-[#26221E] text-[#1C1917] dark:text-[#EFECE6]'
+                        ? 'bg-app-elevated text-app-ink shadow-xs'
                         : 'text-stone-500 dark:text-stone-400'
                     }`}
                   >
@@ -374,12 +389,12 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
         </section>
 
         {/* Section 2: Install Web App Offline (PWA) */}
-        <section className="p-5 sm:p-7 rounded-lg border border-stone-200 dark:border-stone-800 bg-[#FBF9F5] dark:bg-[#181513] flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <section className="p-5 sm:p-7 rounded-lg border border-app-hairline bg-app-elevated flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="space-y-2 max-w-xl">
-            <h2 className="font-editorial text-xl font-semibold text-[#1C1917] dark:text-[#EFECE6]">
+            <h2 className="font-editorial text-xl font-semibold text-app-ink">
               Install Web App on Mobile or Desktop
             </h2>
-            <p className="text-sm text-stone-600 dark:text-stone-400 leading-relaxed">
+            <p className="text-sm text-app-secondary leading-relaxed">
               Install Seder Mishnah to your home screen or desktop so it opens full-screen
               without an internet connection. Every chapter you open is automatically saved
               locally.
@@ -394,7 +409,7 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
         <section className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
-              <h2 className="font-editorial text-2xl font-semibold text-[#1C1917] dark:text-[#EFECE6]">
+              <h2 className="font-editorial text-2xl font-semibold text-app-ink">
                 Six Orders Offline Text Archive
               </h2>
               <p className="mt-1 text-sm text-stone-600 dark:text-stone-400 tabular-nums">
@@ -411,7 +426,7 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
                   checked={includeCommentary}
                   disabled={!!downloadingLabel}
                   onChange={(e) => setIncludeCommentary(e.target.checked)}
-                  className="rounded border-stone-300 text-[#1E3A5F]"
+                  className="rounded border-stone-300"
                 />
                 <span>Include English commentary</span>
               </label>
@@ -420,7 +435,7 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
                 <button
                   type="button"
                   onClick={handleCancelDownload}
-                  className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md border border-stone-300 dark:border-stone-700 text-stone-800 dark:text-stone-200 hover:bg-stone-200/60 dark:hover:bg-stone-800 cursor-pointer"
+                  className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md border border-app-hairline text-app-ink hover:bg-stone-200/60 dark:hover:bg-stone-800 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                   <span>Stop Download</span>
@@ -430,7 +445,7 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
                   type="button"
                   disabled={!isOnline}
                   onClick={() => runDownloadBatch('All Six Orders (Shas Mishnayot)', ALL_TRACTATES)}
-                  className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md bg-[#1E3A5F] dark:bg-[#2C4F7C] text-[#FBF9F5] hover:bg-[#162C49] dark:hover:bg-[#366096] disabled:opacity-40 transition-colors cursor-pointer disabled:cursor-default whitespace-nowrap"
+                  className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md bg-app-accent disabled:opacity-40 transition-colors cursor-pointer disabled:cursor-default whitespace-nowrap"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download Complete Shas</span>
@@ -441,9 +456,9 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
 
           {/* Active Download Progress */}
           {downloadingLabel && (
-            <div className="p-4 rounded-md border border-stone-300/80 dark:border-stone-700 bg-[#F4F0E8] dark:bg-[#1C1917] space-y-2">
+            <div className="p-4 rounded-md border border-app-hairline bg-app-surface space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-[#1C1917] dark:text-[#EFECE6]">
+                <span className="font-medium text-app-ink">
                   Downloading {downloadingLabel}: {progress.current}
                 </span>
                 <span className="text-stone-600 dark:text-stone-400 tabular-nums">
@@ -452,11 +467,12 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
               </div>
               <div className="h-1.5 w-full rounded-full bg-stone-200 dark:bg-stone-800 overflow-hidden">
                 <div
-                  className="h-full bg-[#1E3A5F] dark:bg-[#7DA5D8] transition-all duration-200"
+                  className="h-full transition-all duration-200"
                   style={{
                     width: `${
                       progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0
                     }%`,
+                    backgroundColor: 'var(--app-accent)',
                   }}
                 />
               </div>
@@ -464,7 +480,7 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
           )}
 
           {statusMessage && (
-            <p className="text-xs text-[#1E3A5F] dark:text-[#7DA5D8] font-medium">
+            <p className="text-xs text-app-accent font-medium">
               {statusMessage}
             </p>
           )}
@@ -508,7 +524,7 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
                         type="button"
                         disabled={!!downloadingLabel || !isOnline}
                         onClick={() => runDownloadBatch(order.fullName, order.tractates)}
-                        className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md border border-stone-300 dark:border-stone-700 text-stone-800 dark:text-stone-200 hover:bg-stone-200/60 dark:hover:bg-stone-800 disabled:opacity-40 transition-colors cursor-pointer disabled:cursor-default whitespace-nowrap"
+                        className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-medium rounded-md border border-app-hairline text-app-ink hover:bg-stone-200/60 dark:hover:bg-stone-800 disabled:opacity-40 transition-colors active:scale-[0.98] cursor-pointer disabled:cursor-default whitespace-nowrap"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>Download Order</span>
@@ -540,7 +556,7 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
             <button
               type="button"
               onClick={handleExportBackup}
-              className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800 cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 px-3.5 sm:px-3 py-2 sm:py-1.5 text-xs font-medium rounded-md border border-app-hairline text-app-secondary hover:bg-stone-200/50 dark:hover:bg-stone-800 active:scale-[0.98] cursor-pointer whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export Backup</span>
@@ -549,7 +565,7 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800 cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 px-3.5 sm:px-3 py-2 sm:py-1.5 text-xs font-medium rounded-md border border-app-hairline text-app-secondary hover:bg-stone-200/50 dark:hover:bg-stone-800 active:scale-[0.98] cursor-pointer whitespace-nowrap"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>Restore Backup</span>
@@ -566,7 +582,7 @@ export const OfflineManagerView: React.FC<OfflineManagerViewProps> = ({
               type="button"
               disabled={!!downloadingLabel}
               onClick={handleClearCache}
-              className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md text-stone-500 hover:text-red-700 dark:hover:text-red-400 cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 px-3.5 sm:px-3 py-2 sm:py-1.5 text-xs font-medium rounded-md text-stone-500 hover:text-red-700 dark:hover:text-red-400 active:scale-[0.98] cursor-pointer whitespace-nowrap"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Clear Cache</span>

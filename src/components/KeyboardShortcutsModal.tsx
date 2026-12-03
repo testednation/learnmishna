@@ -15,10 +15,11 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: 'Navigation',
     items: [
-      { keys: ['1', '2', '3', '4'], description: 'Switch tabs (Reader, Memorial, Favorites, Offline)' },
+      { keys: ['1–5'], description: 'Switch tabs (Reader, Stories, Memorial, Favorites, Offline)' },
       { keys: ['←', '['], description: 'Previous chapter' },
       { keys: ['→', ']'], description: 'Next chapter' },
-      { keys: ['/', '⌘K'], description: 'Search tractates in Table of Contents' },
+      { keys: ['⌘K'], description: 'Search text, sages, glossary & shiurim' },
+      { keys: ['/'], description: 'Filter tractates in Table of Contents' },
       { keys: ['T'], description: 'Toggle Table of Contents sidebar' },
     ],
   },

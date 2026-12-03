@@ -31,6 +31,20 @@ export const HEBREW_FONT_OPTIONS: ReaderFontOption<HebrewFontId>[] = [
     sample: 'מֵאֵימָתַי קוֹרִין אֶת שְׁמַע',
   },
   {
+    id: 'bona-nova',
+    label: 'Bona Nova',
+    styleNote: 'Refined editorial Hebrew serif',
+    fontFamily: '"Bona Nova", "Frank Ruhl Libre", serif',
+    sample: 'מֵאֵימָתַי קוֹרִין אֶת שְׁמַע',
+  },
+  {
+    id: 'noto-rashi',
+    label: 'Rashi Script',
+    styleNote: 'Traditional commentary lettering',
+    fontFamily: '"Noto Rashi Hebrew", "Frank Ruhl Libre", serif',
+    sample: 'מֵאֵימָתַי קוֹרִין אֶת שְׁמַע',
+  },
+  {
     id: 'heebo',
     label: 'Heebo',
     styleNote: 'Crisp screen sans-serif',
@@ -44,6 +58,13 @@ export const HEBREW_FONT_OPTIONS: ReaderFontOption<HebrewFontId>[] = [
     fontFamily: '"Assistant", -apple-system, sans-serif',
     sample: 'מֵאֵימָתַי קוֹרִין אֶת שְׁמַע',
   },
+  {
+    id: 'rubik',
+    label: 'Rubik',
+    styleNote: 'Friendly rounded modern sans',
+    fontFamily: '"Rubik", -apple-system, sans-serif',
+    sample: 'מֵאֵימָתַי קוֹרִין אֶת שְׁמַע',
+  },
 ];
 
 export const ENGLISH_FONT_OPTIONS: ReaderFontOption<EnglishFontId>[] = [
@@ -52,6 +73,20 @@ export const ENGLISH_FONT_OPTIONS: ReaderFontOption<EnglishFontId>[] = [
     label: 'Source Serif',
     styleNote: 'Editorial book serif',
     fontFamily: '"Source Serif 4", Georgia, serif',
+    sample: 'From what time may one recite the Shema?',
+  },
+  {
+    id: 'eb-garamond',
+    label: 'EB Garamond',
+    styleNote: 'Classical print book serif',
+    fontFamily: '"EB Garamond", Georgia, serif',
+    sample: 'From what time may one recite the Shema?',
+  },
+  {
+    id: 'crimson-pro',
+    label: 'Crimson Pro',
+    styleNote: 'Warm literary study serif',
+    fontFamily: '"Crimson Pro", Georgia, serif',
     sample: 'From what time may one recite the Shema?',
   },
   {
@@ -64,8 +99,15 @@ export const ENGLISH_FONT_OPTIONS: ReaderFontOption<EnglishFontId>[] = [
   {
     id: 'lora',
     label: 'Lora',
-    styleNote: 'Warm literary serif',
+    styleNote: 'Balanced contemporary serif',
     fontFamily: '"Lora", Georgia, serif',
+    sample: 'From what time may one recite the Shema?',
+  },
+  {
+    id: 'merriweather',
+    label: 'Merriweather',
+    styleNote: 'High-clarity screen serif',
+    fontFamily: '"Merriweather", Georgia, serif',
     sample: 'From what time may one recite the Shema?',
   },
   {
@@ -78,7 +120,7 @@ export const ENGLISH_FONT_OPTIONS: ReaderFontOption<EnglishFontId>[] = [
   {
     id: 'jakarta-sans',
     label: 'Plus Jakarta Sans',
-    styleNote: 'Clean contemporary sans',
+    styleNote: 'Clean geometric sans',
     fontFamily: '"Plus Jakarta Sans", -apple-system, sans-serif',
     sample: 'From what time may one recite the Shema?',
   },

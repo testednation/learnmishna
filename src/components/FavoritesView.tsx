@@ -1,17 +1,30 @@
-import React, { useMemo, useState } from 'react';
-import { Bookmark, BookOpen, Download, Flame, Highlighter, Trash2, Check } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Bookmark, BookOpen, Download, Highlighter, Trash2, Check } from 'lucide-react';
 import { MISHNAH_ORDERS, TOTAL_MISHNAYOT } from '../services/offlineStore';
 import { exportMishnayotToPdf } from '../services/pdfExport';
 import type {
+  ChazarahRecord,
   DailyGoalState,
   FavoriteItem,
   HighlightColor,
   HighlightItem,
   MemorialStudySet,
+  StudyPlan,
 } from '../types/mishnah';
 import { numberToHebrew } from '../utils/hebrewUtils';
-import { computeStreakMetrics, GOAL_PRESETS } from '../utils/studyGoal';
+import { buildChazarahQueue } from '../utils/studySchedules';
+import { ChazarahView } from './ChazarahView';
 import { HIGHLIGHT_SWATCHES } from './HighlightedText';
+import { StudyHistoryView } from './StudyHistoryView';
+import { StudyPlannerView } from './StudyPlannerView';
+
+export type LibrarySubTab =
+  | 'favorites'
+  | 'highlights'
+  | 'memorials'
+  | 'plans'
+  | 'chazarah'
+  | 'history';
 
 interface FavoritesViewProps {
   favorites: FavoriteItem[];
@@ -19,17 +32,22 @@ interface FavoritesViewProps {
   memorialSets: MemorialStudySet[];
   studiedIds: Set<string>;
   dailyGoal: DailyGoalState;
+  studyPlans: StudyPlan[];
+  chazarahRecords: Record<string, ChazarahRecord>;
+  requestedSubTab?: { tab: LibrarySubTab; nonce: number } | null;
   onUpdateDailyGoalTarget: (targetPerDay: number) => void;
   onRemoveFavorite: (id: string) => void;
   onUpdateFavoriteNote: (id: string, note: string) => void;
   onRemoveHighlight: (id: string) => void;
   onUpdateHighlightNote: (id: string, note: string) => void;
   onOpenInReader: (slug: string, chapter: number, targetMishnah?: number) => void;
+  onGoToReader: () => void;
   onOpenMemorialSet: (set: MemorialStudySet) => void;
   onDeleteMemorialSet: (id: string) => void;
+  onCreateStudyPlan: (plan: Omit<StudyPlan, 'id' | 'createdAt'>) => void;
+  onDeleteStudyPlan: (id: string) => void;
+  onMarkChazarahReviewed: (mishnahId: string) => void;
 }
-
-type SubTab = 'favorites' | 'highlights' | 'memorials' | 'progress';
 
 export const FavoritesView: React.FC<FavoritesViewProps> = ({
   favorites,
@@ -37,20 +55,36 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
   memorialSets,
   studiedIds,
   dailyGoal,
+  studyPlans,
+  chazarahRecords,
+  requestedSubTab,
   onUpdateDailyGoalTarget,
   onRemoveFavorite,
   onUpdateFavoriteNote,
   onRemoveHighlight,
   onUpdateHighlightNote,
   onOpenInReader,
+  onGoToReader,
   onOpenMemorialSet,
   onDeleteMemorialSet,
+  onCreateStudyPlan,
+  onDeleteStudyPlan,
+  onMarkChazarahReviewed,
 }) => {
-  const [subTab, setSubTab] = useState<SubTab>('favorites');
+  const [subTab, setSubTab] = useState<LibrarySubTab>(requestedSubTab?.tab ?? 'favorites');
   const [colorFilter, setColorFilter] = useState<HighlightColor | 'all'>('all');
   const [exporting, setExporting] = useState(false);
 
-  const streakMetrics = useMemo(() => computeStreakMetrics(dailyGoal), [dailyGoal]);
+  const dueChazarahCount = useMemo(
+    () => buildChazarahQueue(dailyGoal, studiedIds, chazarahRecords).dueNow.length,
+    [dailyGoal, studiedIds, chazarahRecords]
+  );
+
+  useEffect(() => {
+    if (requestedSubTab?.tab) {
+      setSubTab(requestedSubTab.tab);
+    }
+  }, [requestedSubTab?.nonce, requestedSubTab?.tab]);
 
   const filteredHighlights = useMemo(() => {
     if (colorFilter === 'all') return highlights;
@@ -116,21 +150,21 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 sm:px-10 pt-8 pb-24 sm:py-10 md:pb-12 bg-[#FBF9F5] dark:bg-[#141210]">
+    <div className="flex-1 overflow-y-auto px-4 sm:px-10 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:py-10 md:pb-12 bg-app-canvas text-app-ink">
       <div className="max-w-4xl mx-auto space-y-8">
-        <header className="pb-6 border-b border-stone-200 dark:border-stone-800 space-y-4">
+        <header className="pb-6 border-b border-app-hairline space-y-4">
           <div>
             <p className="text-xs tracking-wide text-stone-500 dark:text-stone-400">
               Personal Library · Auto-Saved Locally
             </p>
-            <h1 className="mt-2 font-editorial text-2xl sm:text-3xl font-semibold text-[#1C1917] dark:text-[#EFECE6]">
-              Bookmarks, Highlights &amp; Progress
+            <h1 className="mt-2 font-editorial text-2xl sm:text-3xl font-semibold text-app-ink">
+              Personal Study Library
             </h1>
           </div>
 
-          <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+          <div className="overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
             <div
-              className="inline-flex items-center p-1 rounded-md bg-stone-200/70 dark:bg-stone-800/80"
+              className="inline-flex items-center p-1 rounded-md bg-app-surface border border-app-hairline"
               role="tablist"
             >
               {(
@@ -138,7 +172,12 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                   { id: 'favorites', label: `Bookmarks (${favorites.length})` },
                   { id: 'highlights', label: `Highlights (${highlights.length})` },
                   { id: 'memorials', label: `Memorials (${memorialSets.length})` },
-                  { id: 'progress', label: 'Progress' },
+                  { id: 'plans', label: 'Study Plans' },
+                  {
+                    id: 'chazarah',
+                    label: dueChazarahCount > 0 ? `Chazarah (${dueChazarahCount})` : 'Chazarah',
+                  },
+                  { id: 'history', label: 'Study History' },
                 ] as const
               ).map((tab) => (
                 <button
@@ -147,10 +186,10 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                   role="tab"
                   aria-selected={subTab === tab.id}
                   onClick={() => setSubTab(tab.id)}
-                  className={`min-h-[38px] sm:min-h-0 px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`min-h-[44px] sm:min-h-0 px-3.5 sm:px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     subTab === tab.id
-                      ? 'bg-[#FBF9F5] dark:bg-[#26221E] text-[#1C1917] dark:text-[#EFECE6] shadow-xs'
-                      : 'text-stone-600 dark:text-stone-400 hover:text-[#1C1917] dark:hover:text-[#EFECE6]'
+                      ? 'bg-app-elevated text-app-ink shadow-xs'
+                      : 'text-stone-600 dark:text-stone-400 hover:text-app-ink'
                   }`}
                 >
                   {tab.label}
@@ -208,7 +247,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenInReader(fav.sefariaSlug, fav.chapter, fav.mishnahNumber)}
-                          className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-stone-300/80 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800 cursor-pointer"
+                          className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-stone-300/80 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800 active:scale-95 cursor-pointer"
                         >
                           <BookOpen className="w-3.5 h-3.5" />
                           <span>Open Chapter</span>
@@ -216,7 +255,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onRemoveFavorite(fav.id)}
-                          className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 p-1.5 rounded-md flex items-center justify-center text-stone-400 hover:text-red-700 dark:hover:text-red-400 cursor-pointer"
+                          className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-1.5 rounded-md flex items-center justify-center text-stone-400 hover:text-red-700 dark:hover:text-red-400 active:scale-95 cursor-pointer"
                           aria-label="Remove bookmark"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -226,11 +265,11 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
 
                     <p
                       dir="rtl"
-                      className="font-hebrew text-xl leading-[1.95] text-[#1C1917] dark:text-[#EFECE6] text-right"
+                      className="font-hebrew text-xl leading-[1.95] text-app-ink text-right"
                     >
                       {fav.he}
                     </p>
-                    <p className="font-editorial text-[15px] leading-[1.75] text-stone-700 dark:text-stone-300">
+                    <p className="font-editorial text-[15px] leading-[1.75] text-app-secondary">
                       {fav.en}
                     </p>
 
@@ -244,7 +283,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                         value={fav.note || ''}
                         onChange={(e) => onUpdateFavoriteNote(fav.id, e.target.value)}
                         placeholder="Add a personal study note (auto-saved)..."
-                        className="w-full px-3 py-2 text-xs rounded-md bg-[#F4F0E8]/70 dark:bg-[#1C1917] border border-stone-200 dark:border-stone-800 text-stone-700 dark:text-stone-300 placeholder:text-stone-400 focus:outline-none focus:border-[#1E3A5F] dark:focus:border-[#7DA5D8]"
+                        className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-base sm:text-xs rounded-md bg-app-surface border border-app-hairline text-app-ink placeholder:text-stone-400 focus:outline-none focus:border-app-accent"
                       />
                     </div>
                   </article>
@@ -259,7 +298,11 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
           <div className="space-y-6">
             {highlights.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-1.5" role="group" aria-label="Filter by color">
+                <div
+                  className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full"
+                  role="group"
+                  aria-label="Filter by color"
+                >
                   {(
                     [
                       { id: 'all', label: 'All Colors' },
@@ -272,10 +315,10 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                       key={f.id}
                       type="button"
                       onClick={() => setColorFilter(f.id)}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
+                      className={`min-h-[44px] sm:min-h-0 px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         colorFilter === f.id
-                          ? 'border-[#1E3A5F] dark:border-[#7DA5D8] bg-[#1E3A5F]/10 dark:bg-[#7DA5D8]/15 text-[#1E3A5F] dark:text-[#7DA5D8]'
-                          : 'border-stone-300/80 dark:border-stone-700 text-stone-600 dark:text-stone-400'
+                          ? 'border-app-accent bg-app-accent-soft text-app-accent'
+                          : 'border-app-hairline text-stone-600 dark:text-stone-400'
                       }`}
                     >
                       {f.label}
@@ -287,7 +330,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                   type="button"
                   disabled={exporting || filteredHighlights.length === 0}
                   onClick={handleExportHighlightsPdf}
-                  className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md border border-stone-300 dark:border-stone-700 text-stone-800 dark:text-stone-200 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                  className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md border border-stone-300 dark:border-stone-700 text-stone-800 dark:text-stone-200 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>{exporting ? 'Exporting...' : 'Download Highlights PDF'}</span>
@@ -331,7 +374,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenInReader(h.sefariaSlug, h.chapter, h.mishnahNumber)}
-                            className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-stone-300/80 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800 cursor-pointer"
+                            className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-stone-300/80 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800 active:scale-95 cursor-pointer"
                           >
                             <BookOpen className="w-3.5 h-3.5" />
                             <span>View in Reader</span>
@@ -339,7 +382,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onRemoveHighlight(h.id)}
-                            className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 p-1.5 rounded-md flex items-center justify-center text-stone-400 hover:text-red-700 dark:hover:text-red-400 cursor-pointer"
+                            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-1.5 rounded-md flex items-center justify-center text-stone-400 hover:text-red-700 dark:hover:text-red-400 active:scale-95 cursor-pointer"
                             aria-label="Delete highlight"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -347,13 +390,13 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                         </div>
                       </div>
 
-                      <div className={`p-4 rounded-md border ${swatch.borderClass} bg-[#F4F0E8]/50 dark:bg-[#1C1917]`}>
+                      <div className={`p-4 rounded-md border ${swatch.borderClass} bg-app-surface`}>
                         <p
                           dir={h.language === 'he' ? 'rtl' : 'ltr'}
                           className={
                             h.language === 'he'
-                              ? 'font-hebrew text-xl leading-[1.9] text-right text-[#1C1917] dark:text-[#EFECE6]'
-                              : 'font-editorial text-[15px] leading-[1.75] text-stone-800 dark:text-stone-200'
+                              ? 'font-hebrew text-xl leading-[1.9] text-right text-app-ink'
+                              : 'font-editorial text-[15px] leading-[1.75] text-app-ink'
                           }
                         >
                           &ldquo;{h.quote}&rdquo;
@@ -365,7 +408,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                         value={h.note || ''}
                         onChange={(e) => onUpdateHighlightNote(h.id, e.target.value)}
                         placeholder="Add a note on this highlighted passage (auto-saved)..."
-                        className="w-full px-3 py-2 text-xs rounded-md bg-[#F4F0E8]/70 dark:bg-[#1C1917] border border-stone-200 dark:border-stone-800 text-stone-700 dark:text-stone-300 placeholder:text-stone-400 focus:outline-none focus:border-[#1E3A5F] dark:focus:border-[#7DA5D8]"
+                        className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-base sm:text-xs rounded-md bg-app-surface border border-app-hairline text-app-ink placeholder:text-stone-400 focus:outline-none focus:border-app-accent"
                       />
                     </article>
                   );
@@ -424,14 +467,14 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenMemorialSet(set)}
-                          className="min-h-[40px] sm:min-h-0 px-3.5 py-1.5 text-xs font-medium rounded-md bg-[#1E3A5F] dark:bg-[#2C4F7C] text-[#FBF9F5] hover:bg-[#162C49] transition-colors cursor-pointer"
+                          className="min-h-[44px] sm:min-h-0 px-3.5 py-1.5 text-xs font-medium rounded-md bg-app-accent transition-colors active:scale-95 cursor-pointer"
                         >
                           Open Study Sheet
                         </button>
                         <button
                           type="button"
                           onClick={() => onDeleteMemorialSet(set.id)}
-                          className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 p-1.5 rounded-md flex items-center justify-center text-stone-400 hover:text-red-700 dark:hover:text-red-400 cursor-pointer"
+                          className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-1.5 rounded-md flex items-center justify-center text-stone-400 hover:text-red-700 dark:hover:text-red-400 active:scale-95 cursor-pointer"
                           aria-label="Delete memorial study set"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -445,108 +488,58 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
           </div>
         )}
 
-        {/* Sub-tab 4: Six Orders Study Progress */}
-        {subTab === 'progress' && (
-          <div className="space-y-6">
-            {/* Daily Study Goal & Streak Card */}
-            <div className="p-6 rounded-lg border border-stone-200 dark:border-stone-800 bg-[#F4F0E8]/60 dark:bg-[#1C1917] space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-[#1E3A5F] dark:text-[#7DA5D8]">
-                    <Flame className="w-3.5 h-3.5" />
-                    <span>Daily Study Goal &amp; Streak</span>
-                  </div>
-                  <p className="font-editorial text-2xl sm:text-3xl font-semibold text-[#1C1917] dark:text-[#EFECE6] tabular-nums">
-                    {streakMetrics.todayCount} / {streakMetrics.target}{' '}
+        {/* Sub-tab 4: Study Plans (Mishnah Yomit, Perek Yomi & Siyum Planner) */}
+        {subTab === 'plans' && (
+          <StudyPlannerView
+            studiedIds={studiedIds}
+            studyPlans={studyPlans}
+            onCreatePlan={onCreateStudyPlan}
+            onDeletePlan={onDeleteStudyPlan}
+            onOpenInReader={onOpenInReader}
+          />
+        )}
+
+        {/* Sub-tab 5: Spaced-Repetition Chazarah Queue */}
+        {subTab === 'chazarah' && (
+          <ChazarahView
+            dailyGoal={dailyGoal}
+            studiedIds={studiedIds}
+            chazarahRecords={chazarahRecords}
+            onMarkReviewed={onMarkChazarahReviewed}
+            onOpenInReader={onOpenInReader}
+            onGoToReader={onGoToReader}
+          />
+        )}
+
+        {/* Sub-tab 6: Study History (30-Day Recharts Visualization + Six Orders Completion) */}
+        {subTab === 'history' && (
+          <div className="space-y-10">
+            <StudyHistoryView
+              dailyGoal={dailyGoal}
+              onUpdateDailyGoalTarget={onUpdateDailyGoalTarget}
+              onOpenInReader={onOpenInReader}
+              onGoToReader={onGoToReader}
+            />
+
+            <div className="space-y-5 pt-4 border-t border-app-hairline">
+              <div className="p-5 sm:p-6 rounded-lg border border-app-hairline bg-app-surface flex flex-wrap items-baseline justify-between gap-4">
+                <div>
+                  <p className="text-xs text-stone-500 dark:text-stone-400">
+                    Overall Mishnah Completion
+                  </p>
+                  <p className="mt-1 font-editorial text-2xl sm:text-3xl font-semibold text-app-ink tabular-nums">
+                    {studiedIds.size}{' '}
                     <span className="text-base font-normal text-stone-500 dark:text-stone-400">
-                      studied today
+                      / {TOTAL_MISHNAYOT.toLocaleString()} Mishnayot
                     </span>
                   </p>
                 </div>
-
-                <div className="flex items-center gap-5 text-xs text-stone-600 dark:text-stone-400 tabular-nums">
-                  <div>
-                    <span className="block text-stone-500 dark:text-stone-400">Current Streak</span>
-                    <span className="text-lg font-semibold text-[#1C1917] dark:text-[#EFECE6]">
-                      {streakMetrics.currentStreak} {streakMetrics.currentStreak === 1 ? 'day' : 'days'}
-                    </span>
-                  </div>
-                  <div className="h-8 w-px bg-stone-300/80 dark:bg-stone-700" aria-hidden="true" />
-                  <div>
-                    <span className="block text-stone-500 dark:text-stone-400">Longest Streak</span>
-                    <span className="text-lg font-semibold text-[#1C1917] dark:text-[#EFECE6]">
-                      {streakMetrics.longestStreak} {streakMetrics.longestStreak === 1 ? 'day' : 'days'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-stone-200/80 dark:border-stone-800">
-                <div className="flex items-center gap-1.5">
-                  {streakMetrics.last7Days.map((day) => (
-                    <div
-                      key={`prog-${day.dateKey}`}
-                      className="flex flex-col items-center gap-1"
-                      title={`${day.dayShort} (${day.dateKey}): ${day.count} / ${streakMetrics.target}`}
-                    >
-                      <div
-                        className={`w-8 h-8 rounded-md border flex items-center justify-center text-xs tabular-nums ${
-                          day.met
-                            ? 'bg-[#1E3A5F] dark:bg-[#2C4F7C] border-[#1E3A5F] dark:border-[#2C4F7C] text-[#FBF9F5]'
-                            : day.isToday
-                            ? 'border-[#1E3A5F] dark:border-[#7DA5D8] text-[#1C1917] dark:text-[#EFECE6] bg-[#FBF9F5] dark:bg-[#141210]'
-                            : 'border-stone-200 dark:border-stone-800 text-stone-400 dark:text-stone-600'
-                        }`}
-                      >
-                        {day.met ? <Check className="w-3.5 h-3.5" /> : day.count}
-                      </div>
-                      <span className="text-[10px] text-stone-500 dark:text-stone-400">
-                        {day.dayShort.slice(0, 2)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-xs text-stone-500 dark:text-stone-400 mr-1">
-                    Daily goal:
-                  </span>
-                  {GOAL_PRESETS.map((p) => (
-                    <button
-                      key={`p-${p.value}`}
-                      type="button"
-                      onClick={() => onUpdateDailyGoalTarget(p.value)}
-                      className={`min-h-[34px] px-2.5 rounded border text-xs font-medium tabular-nums cursor-pointer transition-colors ${
-                        dailyGoal.targetPerDay === p.value
-                          ? 'bg-[#1E3A5F] dark:bg-[#2C4F7C] border-[#1E3A5F] dark:border-[#2C4F7C] text-[#FBF9F5]'
-                          : 'border-stone-300/80 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-200/50 dark:hover:bg-stone-800'
-                      }`}
-                    >
-                      {p.label}/day
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="p-6 rounded-lg border border-stone-200 dark:border-stone-800 bg-[#FBF9F5] dark:bg-[#181513] flex flex-wrap items-baseline justify-between gap-4">
-              <div>
-                <p className="text-xs text-stone-500 dark:text-stone-400">
-                  Overall Mishnah Completion
-                </p>
-                <p className="mt-1 font-editorial text-3xl font-semibold text-[#1C1917] dark:text-[#EFECE6] tabular-nums">
-                  {studiedIds.size}{' '}
-                  <span className="text-base font-normal text-stone-500 dark:text-stone-400">
-                    / {TOTAL_MISHNAYOT.toLocaleString()} Mishnayot
-                  </span>
+                <p className="text-sm font-medium text-app-accent tabular-nums">
+                  {((studiedIds.size / Math.max(1, TOTAL_MISHNAYOT)) * 100).toFixed(1)}%
                 </p>
               </div>
-              <p className="text-sm font-medium text-[#1E3A5F] dark:text-[#7DA5D8] tabular-nums">
-                {((studiedIds.size / Math.max(1, TOTAL_MISHNAYOT)) * 100).toFixed(1)}%
-              </p>
-            </div>
 
-            <div className="divide-y divide-stone-200 dark:divide-stone-800 border-t border-b border-stone-200 dark:border-stone-800">
+            <div className="divide-y divide-stone-200/80 dark:divide-stone-800 border-t border-b border-app-hairline">
               {MISHNAH_ORDERS.map((order) => {
                 const orderTotal = order.tractates.reduce(
                   (sum, t) => sum + t.mishnayotCount,
@@ -565,7 +558,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                   <div key={order.id} className="py-4 space-y-2">
                     <div className="flex items-center justify-between gap-4">
                       <div className="flex items-baseline gap-2.5">
-                        <span className="text-sm font-semibold text-[#1C1917] dark:text-[#EFECE6]">
+                        <span className="text-sm font-semibold text-app-ink">
                           {order.fullName}
                         </span>
                         <span className="font-hebrew text-base text-stone-500 dark:text-stone-400">
@@ -574,22 +567,26 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                       </div>
                       <div className="flex items-center gap-2 text-xs text-stone-600 dark:text-stone-400 tabular-nums">
                         {orderStudied === orderTotal && orderTotal > 0 && (
-                          <Check className="w-3.5 h-3.5 text-[#1E3A5F] dark:text-[#7DA5D8]" />
+                          <Check className="w-3.5 h-3.5 text-app-accent" />
                         )}
                         <span>
                           {orderStudied} / {orderTotal}
                         </span>
                       </div>
                     </div>
-                    <div className="h-1.5 w-full rounded-full bg-stone-200 dark:bg-stone-800 overflow-hidden">
+                    <div className="h-1.5 w-full rounded-full bg-app-surface overflow-hidden">
                       <div
-                        className="h-full bg-[#1E3A5F] dark:bg-[#7DA5D8] transition-all duration-300"
-                        style={{ width: `${Math.min(100, pct)}%` }}
+                        className="h-full transition-all duration-300"
+                        style={{
+                          width: `${Math.min(100, pct)}%`,
+                          backgroundColor: 'var(--app-accent)',
+                        }}
                       />
                     </div>
                   </div>
                 );
               })}
+            </div>
             </div>
           </div>
         )}
