@@ -13,6 +13,7 @@ import {
   Highlighter,
   Keyboard,
   Maximize2,
+  MessageSquare,
   Minimize2,
   Moon,
   PanelLeft,
@@ -93,6 +94,7 @@ interface MishnahReaderProps {
   onShortcutFeedback?: (message: string) => void;
   onOpenStudyHistory?: () => void;
   onOpenSearchModal?: (tab?: SearchReferenceTab, query?: string) => void;
+  onOpenFeedback?: () => void;
   exportingPdf?: boolean;
   onDownloadPdf?: () => void;
 }
@@ -166,6 +168,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
   onShortcutFeedback,
   onOpenStudyHistory,
   onOpenSearchModal,
+  onOpenFeedback,
   exportingPdf = false,
   onDownloadPdf,
 }) => {
@@ -1479,6 +1482,23 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                   <span className="inline-flex items-center gap-2">
                     <Search className="w-4 h-4 text-app-accent" />
                     <span>Search Text, Glossary &amp; Shiurim</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-stone-400" />
+                </button>
+              )}
+
+              {onOpenFeedback && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileSettingsOpen(false);
+                    onOpenFeedback();
+                  }}
+                  className="w-full min-h-[44px] px-4 rounded-md border border-app-hairline flex items-center justify-between text-sm text-app-ink cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <MessageSquare className="w-4 h-4 text-app-accent" />
+                    <span>Send Feedback</span>
                   </span>
                   <ChevronRight className="w-4 h-4 text-stone-400" />
                 </button>

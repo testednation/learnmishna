@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Bookmark, Download, Flame, HardDrive, ScrollText } from 'lucide-react';
+import { BookOpen, Bookmark, Download, Flame, HardDrive, MessageSquare, ScrollText } from 'lucide-react';
 import { FavoritesView, type LibrarySubTab } from './components/FavoritesView';
+import { FeedbackModal } from './components/FeedbackModal';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { MemorialView } from './components/MemorialView';
 import { MishnahReader } from './components/MishnahReader';
@@ -162,6 +163,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
   const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
+  const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
   const [tocSearchFocusNonce, setTocSearchFocusNonce] = useState(0);
   const [shortcutToast, setShortcutToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -785,6 +787,11 @@ export default function App() {
       }
 
       if (key === 'Escape') {
+        if (feedbackModalOpen) {
+          e.preventDefault();
+          setFeedbackModalOpen(false);
+          return;
+        }
         if (searchModalState.open) {
           e.preventDefault();
           setSearchModalState((prev) => ({ ...prev, open: false }));
@@ -809,8 +816,8 @@ export default function App() {
         return;
       }
 
-      // Pause other shortcuts while search, shortcuts, or share modal is open
-      if (searchModalState.open || shortcutsModalOpen || sharePayload) return;
+      // Pause other shortcuts while feedback, search, shortcuts, or share modal is open
+      if (feedbackModalOpen || searchModalState.open || shortcutsModalOpen || sharePayload) return;
 
       // Tab switching: 1-5
       if (key === '1') {
@@ -999,6 +1006,7 @@ export default function App() {
     prefs.fontSizeStep,
     prefs.lastSlug,
     prefs.lastChapter,
+    feedbackModalOpen,
     searchModalState.open,
     shortcutsModalOpen,
     sharePayload,
@@ -1055,8 +1063,18 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Single Primary Action */}
-          <div className="shrink-0">
+          {/* Zone 3: Feedback + Primary PDF Action */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setFeedbackModalOpen(true)}
+              title="Send feedback to ishapcha770@gmail.com"
+              className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-md text-stone-600 dark:text-stone-400 hover:text-app-ink hover:bg-stone-200/50 dark:hover:bg-stone-800/60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>Feedback</span>
+            </button>
+
             <button
               type="button"
               disabled={!canExportPdf || exportingPdf}
@@ -1131,7 +1149,7 @@ export default function App() {
               dailyGoal={dailyGoal}
               saveState={saveState}
               lastSavedAt={lastSavedAt}
-              shortcutsModalOpen={shortcutsModalOpen || searchModalState.open}
+              shortcutsModalOpen={shortcutsModalOpen || searchModalState.open || feedbackModalOpen}
               onUpdatePrefs={handleUpdatePrefs}
               onUpdateDailyGoalTarget={handleUpdateDailyGoalTarget}
               onToggleSidebar={() => {
@@ -1157,6 +1175,7 @@ export default function App() {
               onShortcutFeedback={showShortcutToast}
               onOpenStudyHistory={handleOpenStudyHistory}
               onOpenSearchModal={handleOpenSearchModal}
+              onOpenFeedback={() => setFeedbackModalOpen(true)}
               exportingPdf={exportingPdf}
               onDownloadPdf={handleHeaderDownloadPdf}
             />
@@ -1284,6 +1303,14 @@ export default function App() {
         currentChapter={prefs.lastChapter}
         onClose={() => setSearchModalState((prev) => ({ ...prev, open: false }))}
         onOpenMishnah={handleSelectChapter}
+      />
+
+      <FeedbackModal
+        open={feedbackModalOpen}
+        currentSlug={prefs.lastSlug}
+        currentChapter={prefs.lastChapter}
+        currentMishnah={prefs.lastMishnah}
+        onClose={() => setFeedbackModalOpen(false)}
       />
 
       <KeyboardShortcutsModal
