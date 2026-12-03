@@ -55,6 +55,7 @@ import {
 import { ACCENT_COLOR_OPTIONS, PAGE_THEME_OPTIONS } from '../utils/readerThemes';
 import { DailyGoalControl } from './DailyGoalControl';
 import { HIGHLIGHT_SWATCHES, HighlightedText } from './HighlightedText';
+import { MishnahResourcesPanel } from './MishnahResourcesPanel';
 import type { SearchReferenceTab } from './SearchReferenceModal';
 
 interface MishnahReaderProps {
@@ -171,6 +172,9 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [expandedCommentary, setExpandedCommentary] = useState<Record<number, boolean>>({});
   const [openNoteEditors, setOpenNoteEditors] = useState<Record<string, boolean>>({});
+  const [openResourcesByMishnah, setOpenResourcesByMishnah] = useState<Record<number, boolean>>(
+    {}
+  );
   const [activeGlossaryByMishnah, setActiveGlossaryByMishnah] = useState<
     Record<number, string | null>
   >({});
@@ -233,6 +237,7 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
     setFocusedMishnahNumber(null);
     setExpandedCommentary({});
     setOpenNoteEditors({});
+    setOpenResourcesByMishnah({});
     setActiveGlossaryByMishnah({});
     setScrollProgress(0);
   }, [currentSlug, currentChapter]);
@@ -2112,10 +2117,10 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                       </div>
                     )}
 
-                    {/* Commentary & Explanation Section */}
-                    {hasCommentary && (
-                      <div className="mt-5 sm:mt-6">
-                        {!prefs.showCommentary && (
+                    {/* Commentary, Classic Meforshim & Talmud/Halachah Sources */}
+                    <div className="mt-5 sm:mt-6 space-y-3">
+                      <div className="no-print flex flex-wrap items-center gap-x-4 gap-y-1">
+                        {hasCommentary && !prefs.showCommentary && (
                           <button
                             type="button"
                             onClick={() =>
@@ -2124,39 +2129,70 @@ export const MishnahReader: React.FC<MishnahReaderProps> = ({
                                 [m.number]: !prev[m.number],
                               }))
                             }
-                            className="no-print min-h-[36px] text-xs font-medium text-app-accent hover:underline cursor-pointer"
+                            className="min-h-[36px] text-xs font-medium text-app-accent hover:underline cursor-pointer"
                           >
                             {commentaryVisible ? 'Hide Commentary' : 'Show Commentary'}
                           </button>
                         )}
 
-                        {commentaryVisible && (
-                          <div className="mt-3 p-5 sm:p-6 rounded-md bg-app-surface border border-app-hairline space-y-4">
-                            <p className="text-xs font-semibold text-app-accent">
-                              Explanation &amp; Commentary
-                            </p>
-                            {m.explanation && (
-                              <div className="font-reader-en text-[15px] leading-[1.8] text-app-secondary space-y-2 whitespace-pre-line">
-                                {m.explanation}
-                              </div>
-                            )}
-                            {m.bartenuraHe && prefs.displayMode !== 'english' && (
-                              <div className="pt-3 border-t border-app-hairline">
-                                <p className="text-xs font-medium text-stone-500 dark:text-stone-400 mb-2">
-                                  Rabbi Ovadia of Bartenura · ר״ע מברטנורא
-                                </p>
-                                <p
-                                  dir="rtl"
-                                  className="font-hebrew text-base leading-relaxed text-app-secondary text-right"
-                                >
-                                  {m.bartenuraHe}
-                                </p>
-                              </div>
-                            )}
-                          </div>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenResourcesByMishnah((prev) => ({
+                              ...prev,
+                              [m.number]: !prev[m.number],
+                            }))
+                          }
+                          className="min-h-[36px] text-xs font-medium text-app-secondary hover:text-app-accent hover:underline cursor-pointer"
+                        >
+                          {openResourcesByMishnah[m.number]
+                            ? 'Hide Meforshim & Sources'
+                            : 'Meforshim, Talmud & Shiurim'}
+                        </button>
                       </div>
-                    )}
+
+                      {hasCommentary && commentaryVisible && (
+                        <div className="p-5 sm:p-6 rounded-md bg-app-surface border border-app-hairline space-y-4">
+                          <p className="text-xs font-semibold text-app-accent">
+                            Explanation &amp; Commentary
+                          </p>
+                          {m.explanation && (
+                            <div className="font-reader-en text-[15px] leading-[1.8] text-app-secondary space-y-2 whitespace-pre-line">
+                              {m.explanation}
+                            </div>
+                          )}
+                          {m.bartenuraHe && prefs.displayMode !== 'english' && (
+                            <div className="pt-3 border-t border-app-hairline">
+                              <p className="text-xs font-medium text-stone-500 dark:text-stone-400 mb-2">
+                                Rabbi Ovadia of Bartenura · ר״ע מברטנורא
+                              </p>
+                              <p
+                                dir="rtl"
+                                className="font-hebrew text-base leading-relaxed text-app-secondary text-right"
+                              >
+                                {m.bartenuraHe}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {openResourcesByMishnah[m.number] && (
+                        <MishnahResourcesPanel
+                          slug={currentSlug}
+                          tractateName={tractate?.name ?? currentSlug}
+                          chapter={currentChapter}
+                          mishnah={m}
+                          displayMode={prefs.displayMode}
+                          onClose={() =>
+                            setOpenResourcesByMishnah((prev) => ({
+                              ...prev,
+                              [m.number]: false,
+                            }))
+                          }
+                        />
+                      )}
+                    </div>
                   </section>
                 );
               })}

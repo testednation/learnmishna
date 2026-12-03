@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, BookOpen, Scale, Search, Sparkles, X } from 'lucide-react';
+import { ArrowRight, BookOpen, ExternalLink, Headphones, Scale, Search, Sparkles, X } from 'lucide-react';
 import {
   MISHNAIC_GLOSSARY,
   NOTABLE_TANNAIM,
@@ -9,6 +9,7 @@ import {
   type ShiurMeasurement,
   type TannaEntry,
 } from '../data/mishnaicGlossary';
+import { AUTHORITATIVE_TORAH_RESOURCES } from '../data/torahResourcesData';
 import {
   ALL_TRACTATES,
   getAllOfflineChapters,
@@ -18,12 +19,14 @@ import {
 import type { ChapterData } from '../types/mishnah';
 import { numberToHebrew } from '../utils/hebrewUtils';
 
-export type SearchReferenceTab = 'search' | 'glossary' | 'shiurim';
+export type SearchReferenceTab = 'search' | 'glossary' | 'shiurim' | 'resources';
 
 interface SearchReferenceModalProps {
   open: boolean;
   initialTab?: SearchReferenceTab;
   initialQuery?: string;
+  currentSlug?: string;
+  currentChapter?: number;
   onClose: () => void;
   onOpenMishnah: (slug: string, chapter: number, mishnahNumber?: number) => void;
 }
@@ -77,9 +80,14 @@ export const SearchReferenceModal: React.FC<SearchReferenceModalProps> = ({
   open,
   initialTab = 'search',
   initialQuery = '',
+  currentSlug = 'Mishnah_Berakhot',
+  currentChapter = 1,
   onClose,
   onOpenMishnah,
 }) => {
+  const currentTractate = TRACTATE_BY_SLUG[currentSlug];
+  const currentTractateName =
+    currentTractate?.name ?? currentSlug.replace(/^Mishnah_/, '').replace(/_/g, ' ');
   const [activeTab, setActiveTab] = useState<SearchReferenceTab>(initialTab);
   const [query, setQuery] = useState(initialQuery);
   const [selectedTannaId, setSelectedTannaId] = useState<string | null>(null);
@@ -316,7 +324,7 @@ export const SearchReferenceModal: React.FC<SearchReferenceModalProps> = ({
           </div>
 
           <div
-            className="inline-flex items-center p-1 rounded-md bg-app-surface border border-app-hairline w-full sm:w-auto"
+            className="inline-flex items-center p-1 rounded-md bg-app-surface border border-app-hairline w-full sm:w-auto overflow-x-auto no-scrollbar"
             role="tablist"
           >
             {(
@@ -324,6 +332,7 @@ export const SearchReferenceModal: React.FC<SearchReferenceModalProps> = ({
                 { id: 'search', label: 'Text & Sages', icon: Search },
                 { id: 'glossary', label: `Glossary (${MISHNAIC_GLOSSARY.length})`, icon: Sparkles },
                 { id: 'shiurim', label: 'Shiurim', icon: Scale },
+                { id: 'resources', label: 'Torah Sites', icon: Headphones },
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
@@ -723,6 +732,54 @@ export const SearchReferenceModal: React.FC<SearchReferenceModalProps> = ({
                 end and Chazon Ish on the upper end). Consult a competent rabbinic authority for
                 practical halachah.
               </p>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: AUTHORITATIVE TORAH RESOURCES */}
+        {activeTab === 'resources' && (
+          <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
+            <div className="pb-2 border-b border-app-hairline">
+              <p className="text-xs text-stone-500 dark:text-stone-400">
+                Direct shiurim, classical print scans &amp; cross-references for{' '}
+                <span className="font-semibold text-app-ink tabular-nums">
+                  {currentTractateName} · Chapter {currentChapter}
+                </span>
+              </p>
+            </div>
+
+            <div className="divide-y divide-stone-200/80 dark:divide-stone-800">
+              {AUTHORITATIVE_TORAH_RESOURCES.map((res) => (
+                <div
+                  key={res.id}
+                  className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-xs font-mono text-stone-400 tabular-nums">
+                        {String(res.orderNumber).padStart(2, '0')}.
+                      </span>
+                      <span className="text-sm font-semibold text-app-ink">{res.name}</span>
+                      {res.hebrewName && (
+                        <span dir="rtl" className="font-hebrew text-sm text-app-accent">
+                          {res.hebrewName}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-stone-500 dark:text-stone-400">{res.highlights}</p>
+                  </div>
+
+                  <a
+                    href={res.buildChapterUrl(currentSlug, currentTractateName, currentChapter)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-md border border-app-hairline bg-app-surface hover:border-app-accent text-xs font-medium text-app-ink inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
+                  >
+                    <span>Open</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-app-accent" />
+                  </a>
+                </div>
+              ))}
             </div>
           </div>
         )}

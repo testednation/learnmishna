@@ -14,22 +14,28 @@ import {
 } from '../data/mishnahStories';
 import type { MishnahStory, SharePayload, StoryCategory } from '../types/mishnah';
 import { numberToHebrew } from '../utils/hebrewUtils';
+import { TorahResourcesView } from './TorahResourcesView';
 
 interface StoriesViewProps {
   savedStoryIds: Set<string>;
   highlightedStoryId?: string | null;
+  currentSlug?: string;
+  currentChapter?: number;
   onToggleSaveStory: (storyId: string) => void;
-  onOpenMishnahInReader: (slug: string, chapter: number, mishnahNumber: number) => void;
+  onOpenMishnahInReader: (slug: string, chapter: number, mishnahNumber?: number) => void;
   onShare: (payload: SharePayload) => void;
 }
 
 export const StoriesView: React.FC<StoriesViewProps> = ({
   savedStoryIds,
   highlightedStoryId,
+  currentSlug = 'Mishnah_Berakhot',
+  currentChapter = 1,
   onToggleSaveStory,
   onOpenMishnahInReader,
   onShare,
 }) => {
+  const [section, setSection] = useState<'stories' | 'resources'>('stories');
   const [category, setCategory] = useState<StoryCategory | 'all' | 'saved'>('all');
   const [sourceFilter, setSourceFilter] = useState<MishnahStory['sourceName'] | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -39,6 +45,7 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
 
   useEffect(() => {
     if (highlightedStoryId) {
+      setSection('stories');
       setCategory('all');
       setSourceFilter('all');
       setSearchQuery('');
@@ -102,21 +109,68 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
   return (
     <div className="flex-1 overflow-y-auto px-4 sm:px-10 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:py-10 md:pb-14 bg-app-canvas">
       <div className="max-w-4xl mx-auto space-y-8">
-        {/* Editorial Heading */}
-        <header className="pb-7 border-b border-app-hairline">
-          <p className="text-xs tracking-wide text-stone-500 dark:text-stone-400">
-            Stories &amp; Inspiration · Chabad.org · Aish.com · OU Torah · Torah.org
-          </p>
-          <h1 className="mt-2 font-editorial text-3xl sm:text-4xl font-semibold text-app-ink tracking-tight text-balance">
-            Stories of Mishnayot
-          </h1>
-          <p className="mt-3 text-sm sm:text-[15px] text-stone-600 dark:text-stone-400 max-w-2xl leading-relaxed">
-            Classic Chassidic and Talmudic accounts celebrating the power of Mishnah study, the
-            lives of the Sages, and elevating souls through learning — each linked directly to its
-            Mishnah in the reader. Available offline anytime.
-          </p>
+        {/* Editorial Heading + Section Switcher */}
+        <header className="pb-7 border-b border-app-hairline space-y-5">
+          <div>
+            <p className="text-xs tracking-wide text-stone-500 dark:text-stone-400">
+              {section === 'stories'
+                ? 'Stories & Inspiration · Chabad.org · Aish.com · OU Torah · Torah.org'
+                : 'Classic Meforshim · Talmud & Halachah · Authoritative Torah Portals'}
+            </p>
+            <h1 className="mt-2 font-editorial text-3xl sm:text-4xl font-semibold text-app-ink tracking-tight text-balance">
+              {section === 'stories'
+                ? 'Stories of Mishnayot'
+                : 'Authoritative Torah Resources'}
+            </h1>
+            <p className="mt-3 text-sm sm:text-[15px] text-stone-600 dark:text-stone-400 max-w-2xl leading-relaxed">
+              {section === 'stories'
+                ? 'Classic Chassidic and Talmudic accounts celebrating the power of Mishnah study, the lives of the Sages, and elevating souls through learning — each linked directly to its Mishnah in the reader.'
+                : 'Complete guide to classic Mishnah commentaries, Talmud and Halachah cross-mappings, and 10 authoritative Torah shiurim and text libraries linked directly to your current study.'}
+            </p>
+          </div>
+
+          <div
+            className="inline-flex items-center p-1 rounded-md bg-app-surface border border-app-hairline"
+            role="tablist"
+            aria-label="Stories and Torah resources"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={section === 'stories'}
+              onClick={() => setSection('stories')}
+              className={`min-h-[44px] sm:min-h-0 px-3.5 sm:px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
+                section === 'stories'
+                  ? 'bg-app-elevated text-app-ink shadow-xs'
+                  : 'text-stone-600 dark:text-stone-400 hover:text-app-ink'
+              }`}
+            >
+              Stories ({MISHNAH_STORIES.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={section === 'resources'}
+              onClick={() => setSection('resources')}
+              className={`min-h-[44px] sm:min-h-0 px-3.5 sm:px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
+                section === 'resources'
+                  ? 'bg-app-elevated text-app-ink shadow-xs'
+                  : 'text-stone-600 dark:text-stone-400 hover:text-app-ink'
+              }`}
+            >
+              Torah Resources &amp; Meforshim
+            </button>
+          </div>
         </header>
 
+        {section === 'resources' ? (
+          <TorahResourcesView
+            currentSlug={currentSlug}
+            currentChapter={currentChapter}
+            onOpenMishnahInReader={onOpenMishnahInReader}
+          />
+        ) : (
+        <>
         {/* Interactive Filter Controls + Search */}
         <section className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -381,6 +435,8 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
               );
             })}
           </div>
+        )}
+        </>
         )}
       </div>
     </div>

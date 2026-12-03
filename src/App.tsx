@@ -1167,6 +1167,8 @@ export default function App() {
           <StoriesView
             savedStoryIds={savedStoryIds}
             highlightedStoryId={activeStoryId}
+            currentSlug={prefs.lastSlug}
+            currentChapter={prefs.lastChapter}
             onToggleSaveStory={handleToggleSaveStory}
             onOpenMishnahInReader={handleSelectChapter}
             onShare={setSharePayload}
@@ -1278,6 +1280,8 @@ export default function App() {
         open={searchModalState.open}
         initialTab={searchModalState.tab}
         initialQuery={searchModalState.query}
+        currentSlug={prefs.lastSlug}
+        currentChapter={prefs.lastChapter}
         onClose={() => setSearchModalState((prev) => ({ ...prev, open: false }))}
         onOpenMishnah={handleSelectChapter}
       />
