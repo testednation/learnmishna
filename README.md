@@ -1,3 +1,5 @@
+<p align="left"><img src="public/pwa-512x512.png" width="96" alt="learnmishna icon"></p>
+
 # Seder Mishnah (learnmishna)
 
 An offline-first Mishnayot reader with all six orders, English translation
@@ -32,3 +34,5 @@ npm run lint
 ```
 
 Built with React, TypeScript, Vite, and Tailwind CSS.
+
+**Mirrors:** [GitHub](https://github.com/testednation/learnmishna) · [GitLab](https://gitlab.com/ibay770/learnmishna) · [GitFlic](https://gitflic.ru/project/ibay770/learnmishna)
